@@ -1,0 +1,13 @@
+{
+  "name": "wp6-sim",
+  "private": true,
+  "description": "WP6 유연생산 10-Cell 3D 시뮬레이터 (독립 프로젝트)",
+  "type": "module",
+  "scripts": {
+    "start": "node wp6-fms/server.mjs",
+    "test": "node wp6-fms/tests/run.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.137.0"
+  }
+}

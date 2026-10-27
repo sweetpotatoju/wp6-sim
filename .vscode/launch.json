@@ -1,0 +1,18 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "node",
+      "request": "launch",
+      "name": "WP6 서버 (8766)",
+      "program": "${workspaceFolder}/wp6-fms/server.mjs"
+    },
+    {
+      "type": "node",
+      "request": "launch",
+      "name": "WP6 테스트 전체",
+      "program": "${workspaceFolder}/wp6-fms/tests/run.mjs",
+      "console": "integratedTerminal"
+    }
+  ]
+}

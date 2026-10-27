@@ -1,0 +1,6 @@
+# 원본(jin-3d)에서 복사한 공유 자산은 바이트 그대로 저장 — 줄바꿈 변환(CRLF↔LF)을 하면
+# wp6-standalone.json 체크섬과 달라져 다른 PC·CI에서 guard 테스트가 실패한다.
+vendor/three/** -text
+assets/blender/*.glb binary
+*.glb binary
+*.png binary

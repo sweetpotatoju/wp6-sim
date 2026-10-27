@@ -1,0 +1,24 @@
+{
+  "note": "WP6 시뮬레이터 독립 프로젝트 — 공유 자산은 원본 jin-3d에서 복사한 읽기 전용 파일 (wp6-fms/tests/guard.mjs가 체크섬 확인)",
+  "source": {
+    "project": "jin-3d",
+    "commit": "3fd8abf 2026-10-13",
+    "exportedAt": "2026-10-21T05:42:39.537Z"
+  },
+  "shared": {
+    "assets/blender/amr.glb": "c0d7de22394a5cc85481a7ed9d67e13f172c7bb3956933206f3eff385c145841",
+    "assets/blender/arm6.glb": "c5a6b7a30536625f4f23584a60f6f12b3dc9e511341f2e7400301b3d1d3b3c41",
+    "assets/blender/gantry.glb": "daacbbc4c8059bacdc92181b0821cc8a8c1789348879690c923b4f269e854ddb",
+    "assets/blender/parts.glb": "7925b1a4766898e8545c8d7ed65f2276f325960538d5aa6b781c8b390b40d508",
+    "assets/blender/primitives.glb": "236f11811afaa600236bf98e4865072841e659e26a44370a73d12b99fd2eb3d0",
+    "vendor/three/LICENSE": "5d5dad8147523d59bc15cca838ae0bdaae7075230ec49132c551a1d18e7b3412",
+    "vendor/three/addons/controls/OrbitControls.js": "97c6ad5c5b19d958be1652c7b3f920062ad1be836850008327ae463b16d91ef5",
+    "vendor/three/addons/environments/RoomEnvironment.js": "b8c67d63c0d2bdfbf411813dd572f4d3b7ba2e7989bb4d5900f6335f842acfef",
+    "vendor/three/addons/loaders/GLTFLoader.js": "7d9de268c73bad31b69972c4bdaf7e62595d0951910700116b066614ebfb254c",
+    "vendor/three/addons/renderers/CSS2DRenderer.js": "eb96efc3cdae5eadafcb33cd4c3ee25a452075a2f67c722dbd2202b03c8cf853",
+    "vendor/three/addons/utils/BufferGeometryUtils.js": "82845fdda0d757cb006d88961741fccad5ae5792c6acc96d5c7d15f5209d4ec5",
+    "vendor/three/addons/utils/SkeletonUtils.js": "219f89d236e63a7df9ec32cf45bb61652c8a86191b6a460430985b52699b5b20",
+    "vendor/three/three.core.js": "8bf68efebbef2b6f162a5bc5746ec88a60523254c4ae0b042277ed0ce0b30a07",
+    "vendor/three/three.module.js": "211760950dc7bddeb46b09ca7fa4d3620ddde43168a4fba8560489f86a92548f"
+  }
+}

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WP6 모델 검수</title>
+  <script type="importmap">
+    { "imports": { "three": "../vendor/three/three.module.js", "three/addons/": "../vendor/three/addons/" } }
+  </script>
+  <link rel="stylesheet" href="ui/wp6.css">
+</head>
+<body>
+  <header id="topbar">
+    <div class="brand"><b>WP6</b> 모델 검수 <span class="phase">P8 · Blender 생성 GLB (high)</span></div>
+    <div class="clock"><span id="info">로드 중…</span></div>
+    <div class="controls"><a href="./" style="color:#cfe3ff">← 시뮬레이터</a></div>
+  </header>
+  <main id="viewport"></main>
+  <script type="module" src="app/showcase.js"></script>
+</body>
+</html>

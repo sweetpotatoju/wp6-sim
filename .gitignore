@@ -1,0 +1,23 @@
+node_modules/
+wp6-fms/data/
+
+# 쓰지 않는 three.js 애드온 (후처리 효과·셰이더 — WP6 코드가 import하지 않음, 체크섬 목록에서도 제외)
+vendor/three/addons/postprocessing/
+vendor/three/addons/shaders/
+
+# Blender 스크립트가 만드는 미리보기 이미지 (화면에서 쓰지 않음 — build_wp6_assets.py --preview 로 다시 생성)
+wp6-fms/assets/preview/
+
+# 비밀·로컬 설정 (Claude API 키 등)
+.env
+.env.*
+
+# 로그·임시·OS·편집기 파일
+*.log
+npm-debug.log*
+*.tmp
+*.blend1
+__pycache__/
+.DS_Store
+Thumbs.db
+desktop.ini

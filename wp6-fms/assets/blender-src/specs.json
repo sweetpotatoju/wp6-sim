@@ -1,0 +1,197 @@
+{
+  "generatedFrom": "wp6-fms/config/{products,jigs,cells,models}.js",
+  "modelKeys": [
+    "jig.main",
+    "fixture.hood",
+    "fixture.door",
+    "product.hood",
+    "product.door",
+    "tool.vacuum",
+    "tool.finger",
+    "tool.spotgun",
+    "tool.nozzle",
+    "tool.pusher",
+    "tool.measure",
+    "tool.camera",
+    "tool.nutrunner",
+    "tool.hemroller",
+    "eq.hemjig.hood",
+    "eq.hemjig.door",
+    "eq.hempress"
+  ],
+  "products": {
+    "HOOD": {
+      "w": 1.55,
+      "d": 1.25,
+      "recipe": {
+        "tackWelds": 8,
+        "mainWelds": 24,
+        "sealPerimeter": 5.4,
+        "sealInner": [
+          0.9,
+          0.9
+        ],
+        "hemLength": 5.2,
+        "hinges": 2,
+        "boltsPerHinge": 2
+      }
+    },
+    "DOOR": {
+      "w": 1.2,
+      "d": 0.95,
+      "recipe": {
+        "tackWelds": 6,
+        "mainWelds": 18,
+        "sealPerimeter": 4.1,
+        "sealInner": [
+          0.6,
+          0.6
+        ],
+        "hemLength": 3.9,
+        "hinges": 2,
+        "boltsPerHinge": 3
+      }
+    }
+  },
+  "mainJig": {
+    "w": 1.5,
+    "d": 1.9,
+    "h": 0.18,
+    "pins": [
+      [
+        -0.62,
+        -0.82
+      ],
+      [
+        0.62,
+        -0.82
+      ],
+      [
+        -0.62,
+        0.82
+      ],
+      [
+        0.62,
+        0.82
+      ]
+    ]
+  },
+  "fixtures": {
+    "HOOD": {
+      "w": 1.45,
+      "d": 1.15,
+      "h": 0.17,
+      "clamps": [
+        [
+          -0.7,
+          -0.45
+        ],
+        [
+          -0.7,
+          0.45
+        ],
+        [
+          0.7,
+          -0.45
+        ],
+        [
+          0.7,
+          0.45
+        ],
+        [
+          0,
+          -0.58
+        ],
+        [
+          0,
+          0.58
+        ],
+        [
+          -0.35,
+          0.58
+        ],
+        [
+          0.35,
+          -0.58
+        ]
+      ]
+    },
+    "DOOR": {
+      "w": 1.1,
+      "d": 0.9,
+      "h": 0.17,
+      "clamps": [
+        [
+          -0.52,
+          -0.35
+        ],
+        [
+          -0.52,
+          0.35
+        ],
+        [
+          0.52,
+          -0.35
+        ],
+        [
+          0.52,
+          0.35
+        ],
+        [
+          0,
+          0.46
+        ],
+        [
+          0,
+          -0.46
+        ]
+      ]
+    }
+  },
+  "panel": {
+    "rise": 0.06,
+    "flangeH": 0.03,
+    "segsW": 12,
+    "segsD": 9
+  },
+  "hemJig": {
+    "w": 1.5,
+    "d": 1.15,
+    "h": 0.25
+  },
+  "tools": {
+    "vacuum": {
+      "tcp": 0.13
+    },
+    "finger": {
+      "tcp": 0.22
+    },
+    "spotgun": {
+      "tcp": 0.4,
+      "tcpZ": 0.22
+    },
+    "nozzle": {
+      "tcp": 0.34
+    },
+    "pusher": {
+      "tcp": 0.24
+    },
+    "measure": {
+      "tcp": 0.14
+    },
+    "camera": {
+      "tcp": 0.16
+    },
+    "nutrunner": {
+      "tcp": 0.38
+    },
+    "hemroller": {
+      "tcp": 0.3
+    }
+  },
+  "hemPress": {
+    "w": 2.4,
+    "d": 2.2,
+    "h": 3.2
+  }
+}

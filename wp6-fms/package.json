@@ -1,0 +1,10 @@
+{
+  "name": "wp6-fms",
+  "private": true,
+  "description": "WP6 유연생산 10-Cell 3D 시뮬레이터 (기존 jin-3d와 독립 실행)",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node tests/run.mjs"
+  }
+}

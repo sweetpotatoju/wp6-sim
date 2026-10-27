@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WP6 유연생산 10-Cell</title>
+  <!-- three.js는 기존 프로젝트의 vendor/three를 읽기 전용으로 참조한다 -->
+  <script type="importmap">
+    { "imports": { "three": "../vendor/three/three.module.js", "three/addons/": "../vendor/three/addons/" } }
+  </script>
+  <link rel="stylesheet" href="ui/wp6.css">
+</head>
+<body>
+  <header id="topbar">
+    <div class="brand"><b>WP6</b> 유연생산 10-Cell 시뮬레이터 <span class="phase">v4 · P10~P13 + P14-A</span></div>
+    <div class="clock"><span id="simTime">00:00:00</span></div>
+    <div class="controls">
+      <select id="scenario" title="시나리오"></select>
+      <button type="button" id="btnRestart" title="처음부터 다시">⟲</button>
+      <button type="button" id="btnRun" title="일시정지 / 재생">⏸</button>
+      <div class="seg" id="speedSeg">
+        <button type="button" data-speed="1" class="on">1×</button><button type="button" data-speed="2">2×</button><button type="button" data-speed="5">5×</button><button type="button" data-speed="10">10×</button><button type="button" data-speed="20">20×</button>
+      </div>
+      <button type="button" id="btnTrack" class="on" title="셀 상세 보기에서 카메라가 작업 중인 로봇 툴을 따라감 (끌어서 돌리면 4초 동안 멈춤)">작업 추적</button>
+      <button type="button" id="btnView" title="전체 보기">전체 보기</button>
+      <div class="seg" id="viewSeg" title="공장 보기 모드 (주소 ?view=building|process|section)"><button type="button" data-view="building">전체 건물</button><button type="button" data-view="process" class="on">지붕 제거</button><button type="button" data-view="section">단면</button></div>
+      <button type="button" id="btnTour" title="시연 모드: SC-1 → SC-4 → SC-3 → SC-6 자동 재생 (카메라·자막·승인) · 주소 ?tour=1">▶ 시연</button>
+    </div>
+  </header>
+  <main id="viewport"></main>
+  <aside id="status" aria-live="polite">
+    <h3>운영 현황</h3>
+    <ul id="statusList"></ul>
+    <p class="legend">셀을 클릭하면 상세 보기 (ESC: 전체). 배치·좌표·로봇 위치·JCS는 <b>시연용 가정</b> · 동작은 기구학 재생(충돌·동역학 미해석).</p>
+  </aside>
+  <aside id="detail" hidden></aside>
+  <aside id="dash"></aside>
+  <section id="tour" hidden aria-live="polite"></section>
+  <script type="module" src="app/main.js"></script>
+</body>
+</html>
