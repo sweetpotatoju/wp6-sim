@@ -28,6 +28,7 @@ export const POLICIES = {
     mustCharge: 30,            // 이 값 미만이면 투입 배차 제외
     releaseNeed: 35,           // 투입 시 필요한 최소 SOC (전체 경로 + 재작업 여유 + 25%)
   },
+  parallel: {},                // What-if Phase 4 병렬 설비 { C03: 2, C05: 2 } — 기본 없음 (config/parallel.js)
   wipCap: 7,                   // OCS WIP 상한 (탑재형: 실제 상한 = min(wipCap, AMR − 예비)).
                                // P3 측정(8h × 시드 3): 5→32.4, 6→37.8, 7→41.9, 8→41.4, 10→41.2 UPH — 7에서 처리량 포화, 그 이상은 막힘·리드타임만 증가
   fixtures: {

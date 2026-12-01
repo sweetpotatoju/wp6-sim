@@ -1,6 +1,7 @@
 // 셀 상세 패널 — 모델을 읽기만 한다. 전체 화면과 같은 시뮬레이션 상태(docs/08 2절).
 import { equipOf } from '../config/cells.js';
 import { frameOf } from '../config/layout.js';
+import { baseOf } from '../config/parallel.js';
 
 const STATE_KO = { IDLE: '대기', BUSY: '작업 중', DONE: '배출 대기', BLOCKED: '막힘 (다음 셀 대기)', FAULT: '설비 이상', STOPPED: '정지 중', MAINT: '정비 중', WAIT_MAT: '자재·랙 대기 (지게차)' };
 const STAGE_KO = { RELEASED: '투입', KITTED: '키팅 완료', LOCATED: '안착·보정 완료', WELDED: '용접 후', SEALED: '실링 후', HEMMED_ON_HEMJIG: '해밍 중(해밍 지그)', HEMMED: '해밍 후', MOUNTED: '장착 완료', INSPECTED: '검사 완료' };
@@ -9,7 +10,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const sec = (ms) => `${(ms / 1000).toFixed(1)}s`;
 
 export function cellDetailHTML(m, id, t) {
-  const f = frameOf(id), c = m.cells[id], eq = equipOf(id, m.cfg.hemEquip);
+  const f = frameOf(id), c = m.cells[id], eq = equipOf(baseOf(id), m.cfg.hemEquip);
   let body = '';
   if (id === 'QHZ') {   // 품질 보류(QH)·격리(QZ) 구역 (P12·P13)
     const rows = Object.values(m.qh).map((s) => { const a = s.amr && m.amrs[s.amr], p = a?.productId && m.products[a.productId]; return `<tr><td>${s.id}</td><td>${a ? a.id : s.reservedBy ? `(${s.reservedBy} 도착 예정)` : '-'}</td><td>${p ? p.woId : ''}</td><td>${p ? (p.qc === 'hold' ? `<b class="bad">보류 ${Math.round((t - (p.holdSince ?? t)) / 60000)}분</b>` : `대기 → ${esc(a.nextDest ?? '')}`) : ''}</td></tr>`; }).join('');

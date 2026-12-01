@@ -12,7 +12,7 @@ const overlaps = (list, a, b) => list.find(([x, y]) => a < y && x < b);
 
 // path를 tReady 이후 가장 빠른 시각에 출발하는 일정으로 잡는다. speedOf(edge) → m/s
 export function planPath(m, path, tReady, speedOf) {
-  const net = network(), T = m.traffic, cfg = m.cfg.traffic;
+  const net = network(m.cfg.parallel ?? {}), T = m.traffic, cfg = m.cfg.traffic;
   const H = Math.round(cfg.headwayS * 1000), W = Math.round(cfg.nodeWindowS * 1000);
   const legs = [];
   for (let i = 1; i < path.length; i++) {
@@ -63,8 +63,8 @@ export function pruneTraffic(m) {
   for (const k of Object.keys(T.mutex)) { T.mutex[k] = T.mutex[k].filter((x) => x[1] >= cut); if (!T.mutex[k].length) delete T.mutex[k]; }
 }
 
-export const routeBetween = (from, to) => {
-  const p = shortestPath(network(), from, to);
+export const routeBetween = (from, to, parallel = {}) => {
+  const p = shortestPath(network(parallel), from, to);
   if (!p) throw new Error(`경로 없음: ${from} → ${to}`);
   return p;
 };

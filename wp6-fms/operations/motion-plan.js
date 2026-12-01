@@ -3,6 +3,7 @@
 // 일시정지·정지(SUSPENDED) 중에는 그 자리에서 멈춘다 (docs/04 3·7절). 좌표는 셀 기준(lx, y, lz).
 import { equipOf, PRODUCT_Y } from '../config/cells.js';
 import { frameOf } from '../config/layout.js';
+import { baseOf } from '../config/parallel.js';
 import { TOOLS } from '../config/jigs.js';
 import { armGeom, fk, frameFromAxis, apply } from '../equipment/kinematics.js';
 import { recipeGeometry, alongPoly } from './recipe-geometry.js';
@@ -82,10 +83,10 @@ export function stepProgress(cell, t) {
 }
 
 export function planCell(m, cellId, t) {
-  const cell = m.cells[cellId], f = frameOf(cellId), eq = equipOf(cellId, m.cfg.hemEquip);
+  const cell = m.cells[cellId], f = frameOf(cellId), eq = equipOf(baseOf(cellId), m.cfg.hemEquip);   // 병렬 2호기: 위치는 자기 셀, 설비·동작은 1호기와 같음
   const out = { robots: {}, parts: null, product: null, welds: null, seal: null, clamps: null };
   const sp = stepProgress(cell, t);
-  if (!sp || !MOTION_CELLS.includes(cellId) || !cell.slot) return out;
+  if (!sp || !MOTION_CELLS.includes(baseOf(cellId)) || !cell.slot) return out;
   const amr = m.amrs[cell.slot], p = m.products[amr.productId ?? amr.lastProductId];
   if (!p) return out;
   const G = recipeGeometry(p.type), dock = f.dock;
@@ -109,7 +110,7 @@ export function planCell(m, cellId, t) {
     return { keys, g0: s(0.27), g1: s(0.76) };
   };
 
-  switch (cellId) {
+  switch (baseOf(cellId)) {
     case 'C01': {   // 공급·키팅: 카트에서 외판·내판·서브파트·보강재를 집어 변형지그에 적재
       const cart = eq.equip.find((e) => e.kind === 'panelRack'), part = eq.equip.find((e) => e.kind === 'partRack');
       const cartP = [cart.lx, cart.pick.y, cart.lz], partP = [part.lx, part.pick.y, part.lz];

@@ -8,11 +8,13 @@
 // · P12 품질 처분: QDE 판단이 OCS 승인되기 전(qc 'pending')에는 출발하지 않음. QH 보류 칸·QZ 격리 하역 리프트.
 //   C07 출구 정책(docs/15 4절): 신규품은 빈 출구 버퍼(포켓 + QH) ≥ 1일 때만 C07 진입 · NG 목적지에 바로 못 가면 빈 버퍼로 대피(WAIT)
 //   · 양품(C09) 경로는 예약·확보하지 않음(C09 → C10은 항상 빠짐) · WIP 상한에서 HOLD로 묶인 AMR을 뺌
+// · 병렬 설비 (What-if Phase 4): 목적지가 병렬 공정(m.groups, 예 C03 → C03·C03B)이면 지금 들어갈 수 있는 인스턴스를 정해진 순서(1호기 → 2호기)로 고른다.
+//   둘 다 못 들어가면 두 인스턴스의 대기열에 모두 등록 → 먼저 비는 쪽으로 (대기 순서·우선순위는 기존 규칙 그대로). 대기 표시(waitFor)는 공정 ID.
 import { network, pathLength } from './network.js';
 import { planPath, pruneTraffic, routeBetween } from './traffic.js';
 import { amrPose } from './motion.js';
 import { nextDestination, usesPocket, entryPriority } from '../kernel/routing.js';
-import { setCellState, fixtureTypeOf, inProcessCount, touchWip, pad } from '../kernel/model.js';
+import { setCellState, fixtureTypeOf, inProcessCount, touchWip, pad, setAmrState, touchAmr, touchCell, setReleaseWait } from '../kernel/model.js';
 import { accepting, onDocked } from '../cells/cell-machine.js';
 import { nextLotId } from '../kernel/lots.js';
 
@@ -36,11 +38,11 @@ export function createFleet(K) {
     amr.socT = m.now;
   }
   function startCharge(amr) {
-    settle(amr); amr.charging = true; amr.chargeTok++;
+    settle(amr); amr.charging = true; amr.chargeTok++; touchAmr(m, amr);
     K.after(Math.ceil((100 - amr.soc) / chargeRate), 'CHARGE_FULL', { amr: amr.id, tok: amr.chargeTok }, 7);
     K.log('CHARGE_START', { amr: amr.id, slot: amr.at, soc: Math.round(amr.soc) });
   }
-  function stopCharge(amr) { if (!amr.charging) return; settle(amr); amr.charging = false; amr.chargeTok++; K.log('CHARGE_STOP', { amr: amr.id, soc: Math.round(amr.soc) }); }
+  function stopCharge(amr) { if (!amr.charging) return; settle(amr); amr.charging = false; amr.chargeTok++; touchAmr(m, amr); K.log('CHARGE_STOP', { amr: amr.id, soc: Math.round(amr.soc) }); }
   const socNow = (amr) => (amr.charging ? Math.min(100, amr.soc + (m.now - amr.socT) * chargeRate) : Math.max(0, amr.soc - (m.now - amr.socT) * idleRate));
 
   // ── 노드 점유 ─────────────────────────────
@@ -54,6 +56,10 @@ export function createFleet(K) {
   const freeQh = () => Object.values(m.qh).filter((s) => !s.amr && !s.reservedBy);
   const freeBuffers = (prefer = 'pocket') => (prefer === 'qh' ? [...freeQh(), ...freePockets()] : [...freePockets(), ...freeQh()]);
   const waitersOf = (id) => (isCell(m, id) ? m.cells[id].waiters : isPocket(m, id) ? m.pockets[id].waiters : isQh(m, id) ? m.qh[id].waiters : null);
+  // 병렬 공정: 그룹 ID → 인스턴스 목록 (병렬이 아니면 null — 기본 실행은 이 분기를 타지 않음)
+  const unitsOf = (to) => m.groups?.[to] ?? null;
+  // 대기 그래프용 점유자: 병렬 공정은 모든 인스턴스가 찼을 때만 (1호기 점유자를 대표로) — 하나라도 비면 기다림이 아님
+  const waitHolder = (id) => { const u = unitsOf(id); if (!u) return holderOf(id); const hs = u.map(holderOf); return hs.every(Boolean) ? hs[0] : null; };
   const freeSlots = (charger) => Object.values(m.depot).filter((s) => !s.amr && !s.reservedBy && (charger == null || s.charger === charger));
 
   function removeWaiter(amrId) {
@@ -73,7 +79,7 @@ export function createFleet(K) {
   }
 
   function reserve(id, amrId) {
-    if (isCell(m, id)) m.cells[id].reservedBy = amrId;
+    if (isCell(m, id)) { m.cells[id].reservedBy = amrId; touchCell(m, m.cells[id]); }
     else if (isPocket(m, id)) m.pockets[id].reservedBy = amrId;
     else if (id === 'JCS') m.jcs.reservedBy = amrId;
     else if (isDepot(id)) m.depot[id].reservedBy = amrId;
@@ -94,12 +100,12 @@ export function createFleet(K) {
     if (amr.productId && (isDepot(to) || to === 'JCS')) throw new Error(`적재 AMR(${amrId})은 ${to}에 들어갈 수 없음`);
     removeWaiter(amrId);
     stopCharge(amr); settle(amr);
-    const path = routeBetween(from, to);
+    const path = routeBetween(from, to, m.cfg.parallel);
     const fromDock = isCell(m, from) || from === 'JCS' || from === 'QZ';
     const tReady = m.now + (fromDock ? Math.round(m.cfg.amr.unlockS * 1000) : 0);
     const plan = planPath(m, path, tReady, (e) => (e.kind === 'lane' ? m.cfg.amr.speedLane : m.cfg.amr.cellSpeed));
     pruneTraffic(m);
-    amr.soc = Math.max(0, amr.soc - pathLength(network(), path) * perMeter);
+    amr.soc = Math.max(0, amr.soc - pathLength(network(m.cfg.parallel), path) * perMeter);
     const pose = amrPose(m, amr, m.now);
     amr.motion = { pts: plan.pts, h0: pose.heading };
     const toDock = isCell(m, to) || to === 'JCS' || to === 'QZ';
@@ -107,13 +113,16 @@ export function createFleet(K) {
     // 출발지를 비우는 시각: 셀·JCS는 입구 노드를 지날 때, 포켓·C10 칸은 첫 간선을 지날 때
     const outIdx = fromDock ? path.indexOf(from === "QZ" ? "QHZ:in" : `${from}:in`) : 1;   // QZ 리프트는 QHZ 구역 입구로 나감
     const leaveAt = plan.pts[outIdx].t;
-    amr.state = 'MOVING'; amr.to = to; amr.waitFor = null; amr.blockedSince = null; amr.stallLogged = false;
+    amr.to = to; amr.waitFor = null; amr.blockedSince = null; amr.stallLogged = false;
+    amr.mv = { t0: m.now, ready: tReady, depart: plan.depart, arrive: plan.arrive, arriveAt };   // 이송 구간 경계 (세부 시간 분해)
+    setAmrState(m, amr, 'MOVING');
     if (amr.productId) m.products[amr.productId].at = 'transit';
     const fromCell = isCell(m, from) ? m.cells[from] : null;
     if (fromCell) {
       // 셀 슬롯은 이탈을 시작하는 순간 다음 AMR이 예약할 수 있다 (입구 구간은 교통 예약으로 이탈이 끝날 때까지 점유)
       fromCell.slot = null; fromCell.leaving = { amr: amrId, until: leaveAt };
       if (!fromCell.fault && !fromCell.stopped) setCellState(m, fromCell, 'IDLE');
+      touchCell(m, fromCell);
     }
     if (fromCell || isBuffer(m, from) || from === 'JCS' || from === 'QZ' || isDepot(from)) K.at(leaveAt, 'SLOT_FREE', { node: from, amr: amrId });
     K.at(arriveAt, 'AMR_ARRIVE', { amr: amrId, to });
@@ -131,22 +140,22 @@ export function createFleet(K) {
     K.log('AMR_ARRIVE', { amr: amrId, at: to, wo: amr.woId });
     if (isCell(m, to)) {
       const c = m.cells[to], p = m.products[amr.productId];
-      c.slot = amrId; c.reservedBy = null; amr.state = 'IN_CELL';
+      c.slot = amrId; c.reservedBy = null; setAmrState(m, amr, 'IN_CELL'); touchCell(m, c);
       p.at = to; p.history.push(to);
       const c07 = p.history.filter((h) => h === 'C07').length;
       if (c07 > m.cfg.quality.maxRework + 3) throw new Error(`재작업 무한 반복: ${p.woId} C07 방문 ${c07}회`);   // 재작업 한도 + 재검사(RECHECK) 여유
       onDocked(K, c);
     } else if (isPocket(m, to)) {
-      const pk = m.pockets[to]; pk.amr = amrId; pk.reservedBy = null; amr.state = 'IN_POCKET';
+      const pk = m.pockets[to]; pk.amr = amrId; pk.reservedBy = null; setAmrState(m, amr, 'IN_POCKET');
       m.products[amr.productId].at = to; m.stats.pocketUses++;
       tryDepart(amrId);
     } else if (isQh(m, to)) {   // 품질 보류 칸: HOLD면 수동 판정까지 대기, 목적지 대기(WAIT)면 바로 다시 시도
-      const s = m.qh[to]; s.amr = amrId; s.reservedBy = null; amr.state = 'IN_QH';
+      const s = m.qh[to]; s.amr = amrId; s.reservedBy = null; setAmrState(m, amr, 'IN_QH');
       const p = m.products[amr.productId]; p.at = to; m.stats.bufferUses++;
       K.log('QH_IN', { amr: amrId, slot: to, wo: amr.woId, qc: p.qc });
       tryDepart(amrId);
     } else if (to === 'QZ') {   // 격리 하역 리프트: 하역 시간 뒤 제품 격리 랙으로 → 빈 AMR은 C10
-      m.qz.amr = amrId; m.qz.reservedBy = null; amr.state = 'UNLOAD';
+      m.qz.amr = amrId; m.qz.reservedBy = null; setAmrState(m, amr, 'UNLOAD');
       const p = m.products[amr.productId], ms = Math.max(1, Math.round(m.cfg.time['qz.unload'] * 1000));
       p.at = 'lift:QZ'; m.qz.unload = { amr: amrId, wo: amr.woId, t0: m.now, ms };
       K.log('QZ_UNLOAD', { amr: amrId, wo: amr.woId });
@@ -156,7 +165,7 @@ export function createFleet(K) {
       startSwap(amr, amr.purpose);
     } else {   // C10 칸
       const s = m.depot[to]; s.amr = amrId; s.reservedBy = null;
-      amr.state = 'IDLE'; amr.idleSince = m.now; amr.purpose = null;
+      amr.idleSince = m.now; amr.purpose = null; setAmrState(m, amr, 'IDLE');
       if (amr.excluded?.reason === 'inspect' && !amr.excluded.inspecting) startInspect(amr);
       if (s.charger && amr.soc < 100) startCharge(amr);
       assignChargers();
@@ -189,7 +198,7 @@ export function createFleet(K) {
   function onChargeFull(_K, { amr: amrId, tok }) {
     const amr = m.amrs[amrId];
     if (amr.chargeTok !== tok) return;
-    settle(amr); amr.soc = 100; amr.charging = false; amr.chargeTok++;
+    settle(amr); amr.soc = 100; amr.charging = false; amr.chargeTok++; touchAmr(m, amr);
     K.log('CHARGE_FULL', { amr: amrId });
     if (amr.excluded?.reason === 'charge') include(amr.id, 'charged');
     assignChargers();   // 충전이 필요한 AMR이 있으면 베이를 비워 준다
@@ -199,7 +208,7 @@ export function createFleet(K) {
     const amr = m.amrs[amrId], p = m.products[amr.productId];
     m.qz.unload = null;
     finishProduct(amr, p, 'SCRAPPED');
-    amr.state = 'IN_CELL';
+    setAmrState(m, amr, 'IN_CELL');
     tryDepart(amrId);
   }
 
@@ -223,7 +232,10 @@ export function createFleet(K) {
     if (to === 'QH' || to === 'QZ') {   // 품질 구역: 빈 칸(리프트)을 예약해 이동, 없으면 버퍼 대피 또는 대기
       const slot = to === 'QH' ? freeQh()[0]?.id : holderOf('QZ') ? null : 'QZ';
       if (slot) { reserve(slot, amrId); amr.nextDest = null; depart(amrId, slot); return true; }
-    } else if (canEnterCell(to, amrId, origin)) { reserve(to, amrId); amr.nextDest = null; depart(amrId, to); return true; }
+    } else {
+      const unit = (unitsOf(to) ?? [to]).find((id) => canEnterCell(id, amrId, origin));
+      if (unit) { reserve(unit, amrId); amr.nextDest = null; depart(amrId, unit); return true; }
+    }
     // 목적지에 바로 못 들어감 → C07 NG 처분(또는 C07·C08 교환)이면 빈 버퍼로 대피 (C07을 비워 다음 제품을 받음)
     if (!isBuffer(m, from) && (usesPocket(m, from, to) || (from === 'C07' && NG_WAIT.has(p.qc)))) {
       const b = freeBuffers(to === 'C08' || to === 'C07' ? 'pocket' : 'qh')[0];
@@ -234,15 +246,15 @@ export function createFleet(K) {
       }
     }
     if (to === 'QH' || to === 'QZ') {
-      if (amr.state !== 'BLOCKED' && !isBuffer(m, from)) { amr.state = 'BLOCKED'; amr.blockedSince = m.now; if (isCell(m, from)) setCellState(m, m.cells[from], 'BLOCKED'); K.log('AMR_BLOCKED', { amr: amrId, at: from, waitFor: to, wo: amr.woId }); }
+      if (amr.state !== 'BLOCKED' && !isBuffer(m, from)) { amr.waitFor = to; amr.blockedSince = m.now; setAmrState(m, amr, 'BLOCKED'); if (isCell(m, from)) setCellState(m, m.cells[from], 'BLOCKED'); K.log('AMR_BLOCKED', { amr: amrId, at: from, waitFor: to, wo: amr.woId }); }
       amr.waitFor = to;
       return false;
     }
-    const ws = waitersOf(to);
-    if (ws && !ws.some((w) => w.amr === amrId)) ws.push({ amr: amrId, prio: entryPriority(m, isBuffer(m, from) ? 'PK' : from, to), t: m.now });
+    const prio = entryPriority(m, isBuffer(m, from) ? 'PK' : from, to);
+    for (const ws of (unitsOf(to) ?? [to]).map(waitersOf)) if (ws && !ws.some((w) => w.amr === amrId)) ws.push({ amr: amrId, prio, t: m.now });
     if (isBuffer(m, from)) { amr.waitFor = to; return false; }   // 버퍼에서 대기 (상태는 IN_POCKET·IN_QH 유지)
     if (amr.state !== 'BLOCKED') {
-      amr.state = 'BLOCKED'; amr.waitFor = to; amr.blockedSince = m.now;
+      amr.waitFor = to; amr.blockedSince = m.now; setAmrState(m, amr, 'BLOCKED');
       if (isCell(m, from)) setCellState(m, m.cells[from], 'BLOCKED');
       K.log('AMR_BLOCKED', { amr: amrId, at: from, waitFor: to, wo: amr.woId });
     }
@@ -261,7 +273,7 @@ export function createFleet(K) {
   }
 
   function onSlotFree(_K, { node, amr: amrId }) {
-    if (isCell(m, node)) { const c = m.cells[node]; if (c.leaving?.amr === amrId) c.leaving = null; }
+    if (isCell(m, node)) { const c = m.cells[node]; if (c.leaving?.amr === amrId) { c.leaving = null; touchCell(m, c); } }
     else if (isPocket(m, node)) { if (m.pockets[node].amr === amrId) m.pockets[node].amr = null; }
     else if (isQh(m, node)) { if (m.qh[node].amr === amrId) m.qh[node].amr = null; }
     else if (node === 'QZ') { if (m.qz.amr === amrId) m.qz.amr = null; }
@@ -293,29 +305,32 @@ export function createFleet(K) {
 
   function tryRelease() {
     m.releaseQueued = false;
-    if (m.halted || m.feedHold || m.sysHold) return;
+    // 멈춘 이유를 시간 가중으로 남긴다 (setReleaseWait) — 병목 분류: WIP_CAP(WIP 상한) · AMR_CAP(가용 AMR로 정해진 상한) · NO_IDLE_AMR(C10 대기 AMR 부족)
+    //   · C01_BUSY(첫 셀 점유) · SOC(충전 부족) · JCS(변형지그 교체) · NO_FIXTURE · NO_LOT · HOLD(정지·투입 보류)
+    const stop = (reason) => { setReleaseWait(m, reason); };
+    if (m.halted || m.feedHold || m.sysHold) return stop('HOLD');
     for (;;) {
       const lot = currentLot();
-      if (!lot) return;
+      if (!lot) return stop('NO_LOT');
       const cap = wipCapNow();
-      if (inProcessCount(m) >= cap) return;
+      if (inProcessCount(m) >= cap) return stop(cap < m.cfg.wipCap ? 'AMR_CAP' : 'WIP_CAP');
       const idle = idleAmrs();
-      if (idle.length <= m.cfg.amr.reserve) return;
+      if (idle.length <= m.cfg.amr.reserve) return stop('NO_IDLE_AMR');
       const ready = idle.filter((a) => socNow(a) >= B.releaseNeed);
       const match = ready.find((a) => fixtureTypeOf(m, a) === lot.type);
       if (match) {
-        if (!canEnterCell('C01', match.id, null)) return;
+        if (!canEnterCell('C01', match.id, null)) return stop('C01_BUSY');
         releaseWo(lot, match); continue;
       }
-      if (!rackHas(lot.type)) return;
+      if (!rackHas(lot.type)) return stop('NO_FIXTURE');
       const staged = idle.find((a) => a.at === 'JCS');
-      if (staged) { startSwap(staged, lot.type); return; }
-      if (holderOf('JCS')) return;
+      if (staged) { startSwap(staged, lot.type); return stop('JCS'); }
+      if (holderOf('JCS')) return stop('JCS');
       const a = ready.find((x) => isDepot(x.at) && fixtureTypeOf(m, x) !== lot.type);
-      if (!a) return;
+      if (!a) return stop(ready.length ? 'JCS' : 'SOC');
       a.purpose = lot.type; reserve('JCS', a.id); depart(a.id, 'JCS');
       K.log('JCS_REQUEST', { amr: a.id, product: lot.type });
-      return;
+      return stop('JCS');
     }
   }
 
@@ -324,7 +339,7 @@ export function createFleet(K) {
     const n = Object.keys(m.wos).length + 1, woId = `WO-${pad(n, 4)}`, pId = `P-${pad(n, 4)}`;
     const fxId = m.mainJigs[amr.mainJigId].fixtureId;
     m.products[pId] = { id: pId, woId, type: lot.type, fixtureId: fxId, stage: 'RELEASED', at: 'transit', defects: [], reworkCount: 0, history: [], qc: null };
-    m.wos[woId] = { id: woId, lotId: lot.id, type: lot.type, state: 'IN_PROCESS', productId: pId, amrId: amr.id, tRelease: m.now, tDone: null };
+    m.wos[woId] = { id: woId, lotId: lot.id, type: lot.type, state: 'IN_PROCESS', productId: pId, amrId: amr.id, tRelease: m.now, tDone: null, pacc: {} };   // pacc: 리드타임 분해 (AMR_* 적재 AMR 단계 · WORK 셀 정미 작업)
     lot.released++; if (lot.state === 'WAIT') { lot.state = 'RUN'; lot.tStart = m.now; }
     amr.productId = pId; amr.lastProductId = pId; amr.woId = woId;
     m.stats.released++;
@@ -335,7 +350,7 @@ export function createFleet(K) {
   // 교체 시작: 화면의 JCS 갠트리가 이 기록(시작 시각·전후 종류)으로 교체 동작을 시각에 맞춰 재생한다
   function startSwap(amr, type) {
     const ms = Math.round(m.cfg.jcs.swapS * 1000);
-    amr.purpose = type; amr.state = 'SWAP';
+    amr.purpose = type; setAmrState(m, amr, 'SWAP');
     m.jcs.swap = { amr: amr.id, t0: m.now, ms, from: fixtureTypeOf(m, amr), to: type };
     K.after(ms, 'JCS_DONE', { amr: amr.id, type });
   }
@@ -347,7 +362,7 @@ export function createFleet(K) {
     old.mainJigId = null; old.rack = true;
     nu.rack = false; nu.mainJigId = mj.id; mj.fixtureId = nu.id;
     m.stats.swaps++; m.jcs.swap = null;
-    amr.state = 'IDLE'; amr.purpose = null; amr.idleSince = m.now;
+    amr.purpose = null; amr.idleSince = m.now; setAmrState(m, amr, 'IDLE');
     K.log('FIXTURE_SWAP', { amr: amrId, from: old.id, to: nu.id });
     queueRelease();
   }
@@ -359,6 +374,10 @@ export function createFleet(K) {
     p.qc = result === 'SHIPPED' ? p.qc : 'quarantined';
     wo.state = result === 'SHIPPED' ? 'COMPLETED' : 'SCRAPPED'; wo.tDone = m.now;
     amr.productId = null; amr.woId = null;
+    // 리드타임 분해 마감: 지금까지의 AMR·셀 구간을 이 작업지시에 닫는다 (이후 구간은 빈 AMR 몫)
+    touchAmr(m, amr); if (isCell(m, amr.at)) touchCell(m, m.cells[amr.at]);
+    if (result === 'SHIPPED') for (const [k, v] of Object.entries(wo.pacc)) m.stats.leadParts[k] = (m.stats.leadParts[k] ?? 0) + v;
+    m.stats.finished++; m.stats.leadAllSum += m.now - wo.tRelease;   // 출하 + 격리 모두 (리틀 법칙 검증: 산출률 = WIP ÷ 체류시간)
     if (result === 'SHIPPED') {
       lot.done++; m.stats.shipped++; m.stats.shippedBy[p.type] = (m.stats.shippedBy[p.type] ?? 0) + 1;
       m.stats.escaped += p.defects.filter((d) => !d.fixed).length ? 1 : 0;
@@ -389,7 +408,7 @@ export function createFleet(K) {
     const edge = {};
     for (const a of Object.values(m.amrs)) {
       if (a.state !== 'BLOCKED') continue;
-      const h = holderOf(a.waitFor);
+      const h = waitHolder(a.waitFor);
       if (h && m.amrs[h].state === 'BLOCKED') edge[a.id] = h;
     }
     const cycles = [], seen = new Set();
@@ -448,7 +467,7 @@ export function createFleet(K) {
   function startHalt(amr, h, to = null) {
     amr.faulty = !!m.cfg.amrOps.haltCodes[h.code]?.recurS;   // 점검 전까지 같은 이상이 다시 날 수 있음
     amr.halt = { code: h.code, since: m.now, until: m.now + Math.round(h.sec * 1000), at: to ?? amr.at, arriving: to, prev: amr.state };
-    amr.state = 'HALT'; m.stats.amrHalts++;
+    setAmrState(m, amr, 'HALT'); m.stats.amrHalts++;
     K.after(Math.round(h.sec * 1000), 'AMR_RECOVER', { amr: amr.id });
     K.log('AMR_HALT', { amr: amr.id, at: amr.halt.at, code: h.code, sec: h.sec, wo: amr.woId });
   }
@@ -468,8 +487,8 @@ export function createFleet(K) {
     K.log('AMR_RECOVER', { amr: amrId, at: h.at, haltS: Math.round((m.now - h.since) / 1000) });
     const recur = m.cfg.amrOps.haltCodes[h.code]?.recurS;
     if (amr.faulty && recur) K.after(Math.round(recur * 1000), 'AMR_HALT', { amr: amrId, sec: Math.round((h.until - h.since) / 1000), code: h.code, recur: true });
-    if (h.arriving) { amr.state = 'MOVING'; onArrive(K, { amr: amrId, to: h.arriving }); return; }
-    amr.state = h.prev;
+    if (h.arriving) { amr.state = 'MOVING'; onArrive(K, { amr: amrId, to: h.arriving }); return; }   // 정지 해제 즉시 도착 처리 (0초 구간 — 분해 대상 아님)
+    setAmrState(m, amr, h.prev);
     if (amr.excluded?.reason === 'inspect' && !amr.excluded.inspecting && amr.state === 'IDLE' && isDepot(amr.at)) startInspect(amr);
     if (amr.state === 'IN_CELL' || amr.state === 'IN_POCKET' || amr.state === 'BLOCKED') tryDepart(amrId);
     queueRelease();
@@ -484,7 +503,7 @@ export function createFleet(K) {
   //   reason 'inspect': C10에 돌아오면 점검(inspectS) 뒤 자동 복귀 · 'charge': 완충 뒤 자동 복귀 · 'manual': 복귀 명령까지
   function exclude(amrId, reason) {
     const amr = m.amrs[amrId];
-    amr.excluded = { reason, since: m.now, inspecting: false };
+    amr.excluded = { reason, since: m.now, inspecting: false }; touchAmr(m, amr);
     K.log('AMR_EXCLUDE', { amr: amrId, reason });
     if (reason === 'inspect' && amr.state === 'IDLE' && isDepot(amr.at)) startInspect(amr);
     if (reason === 'charge' && amr.state === 'IDLE' && isDepot(amr.at)) assignChargers();
@@ -492,7 +511,7 @@ export function createFleet(K) {
   function include(amrId, why = 'command') {
     const amr = m.amrs[amrId];
     if (!amr.excluded) return;
-    amr.excluded = null;
+    amr.excluded = null; touchAmr(m, amr);
     K.log('AMR_INCLUDE', { amr: amrId, why });
     queueRelease();
   }

@@ -4,14 +4,19 @@
 //  · C08 ↔ C07 구간(아래 차로, 그 사이 QH·QZ 구역·포켓 포함)은 재검사 복귀(C08 → C07)·보류 구역 출입 때문에 양방향 — 한 번에 1대만 (상호 배제)
 //  · 셀 입구 구간·셀 안·포켓·C10 내부·JCS·QH·QZ는 양방향 단일 구간
 //  · 노드 x는 배치 생성기(config/layout.js)에서 계산 — 셀 크기를 바꾸면 경로망도 따라감 (P14-A)
-import { CELLS, AUX, AISLE, POCKETS, C10_SLOTS, QH_SLOTS, QZ_DOCK, frameOf, frameToWorld } from '../config/layout.js';
+//  · 배치마다 경로망이 따로 (What-if Phase 4 병렬 증설) — network(parallel). 인자 없으면 화면의 현재 배치(기본)
+import { layoutFor, frameToWorld, ACTIVE } from '../config/layout.js';
+import { parallelKey } from '../config/parallel.js';
 
-const xOf = (id) => frameOf(id).x;
-const XS = [...new Set([AISLE.westLink.x, ...CELLS.map((c) => c.x), xOf('QHZ'), ...POCKETS.map((p) => p.x), AISLE.eastLink.x])].sort((a, b) => a - b);
-export const BIDIR_WEST = [xOf('C08'), xOf('C07')].sort((a, b) => a - b);   // 아래 차로 양방향 구간 (x 범위)
-const zE = AISLE.lanes.find((l) => l.dir > 0).z, zW = AISLE.lanes.find((l) => l.dir < 0).z;
+export const bidirWest = (L) => [L.frameOf('C08').x, L.frameOf('C07').x].sort((a, b) => a - b);   // 아래 차로 양방향 구간 (x 범위)
+export const BIDIR_WEST = bidirWest(layoutFor({}));
 
-export function buildNetwork() {
+export function buildNetwork(L = layoutFor({})) {
+  const { CELLS, AISLE, POCKETS, C10_SLOTS, QH_SLOTS, QZ_DOCK, frameOf } = L;
+  const xOf = (id) => frameOf(id).x;
+  const XS = [...new Set([AISLE.westLink.x, ...CELLS.map((c) => c.x), xOf('QHZ'), ...POCKETS.map((p) => p.x), AISLE.eastLink.x])].sort((a, b) => a - b);
+  const BIDIR = bidirWest(L);
+  const zE = AISLE.lanes.find((l) => l.dir > 0).z, zW = AISLE.lanes.find((l) => l.dir < 0).z;
   const nodes = {}, edges = [];
   const node = (id, x, z, kind, extra = {}) => { nodes[id] = { id, x, z, kind, ...extra }; return id; };
   const edge = (a, b, kind, bidir = false) => {
@@ -25,7 +30,7 @@ export function buildNetwork() {
   // 차로
   for (let i = 0; i + 1 < XS.length; i++) {
     edge(E(XS[i]), E(XS[i + 1]), 'lane');
-    const bid = XS[i] >= BIDIR_WEST[0] && XS[i + 1] <= BIDIR_WEST[1];
+    const bid = XS[i] >= BIDIR[0] && XS[i + 1] <= BIDIR[1];
     if (bid) edge(W(XS[i]), W(XS[i + 1]), 'lane', true); else edge(W(XS[i + 1]), W(XS[i]), 'lane');
   }
   // 연결로
@@ -92,5 +97,6 @@ export function shortestPath(net, from, to) {
 export function edgeOf(net, a, b) { return (net.out[a] ?? []).find((e) => e.b === b); }
 export function pathLength(net, path) { let L = 0; for (let i = 1; i < path.length; i++) L += edgeOf(net, path[i - 1], path[i]).len; return L; }
 
-let NET = null;
-export const network = () => (NET ??= buildNetwork());
+const NETS = {};
+// parallel: 시뮬레이션은 항상 m.cfg.parallel을 넘긴다 · 생략하면 화면의 현재 배치 (config/layout.js useLayout)
+export const network = (parallel) => { const key = parallel === undefined ? ACTIVE.key : parallelKey(parallel); return (NETS[key] ??= buildNetwork(parallel === undefined ? ACTIVE : layoutFor(parallel))); };

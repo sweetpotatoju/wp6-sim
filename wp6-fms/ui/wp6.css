@@ -146,3 +146,4 @@ body:has(#detail:not([hidden])) #tour { left: 364px; }
 #detail .qc-state { padding: 3px 6px; border-radius: 4px; background: #1b2a40; display: inline-block; }
 #detail .qc-state.FIX { color: var(--ok); } #detail .qc-state.NOFIX { color: var(--warn); } #detail .qc-state.HOLD { color: var(--bad); }
 .hold-sign { pointer-events: none; padding: 2px 8px; background: #b23b8f; color: #fff; font-weight: 700; border-radius: 4px; font-size: 11px; }
+#status h3 a.wf-link { float: right; color: #cfe3ff; font-weight: 400; font-size: 12px; }

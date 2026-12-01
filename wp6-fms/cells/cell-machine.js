@@ -1,7 +1,7 @@
 // 셀 상태기계 + 작업 인스턴스 (P2: 단계 시간·효과만, 동작 계획은 P4) — DOM 없음.
 // 셀 상태: IDLE · BUSY · DONE(작업 끝, 배출 대기) · BLOCKED(다음 목적지 예약 실패) · FAULT · STOPPED
 // 작업 단계는 STEP_END 이벤트로 진행하고, 중단·재개·속도 변경 시 남은 시간으로 다시 예약한다 (docs/03 6절, docs/04 7절).
-import { buildSteps } from './sequences.js';
+import { buildSteps, recipeKind } from './sequences.js';
 import { setCellState } from '../kernel/model.js';
 import { applyEffect } from './effects.js';
 
@@ -27,9 +27,10 @@ export function startOp(K, cell) {
     reworkSec: (code) => m.cfg.defects[code]?.reworkS ?? 10,
   };
   // 시간 편차 = 제품 한 대 공통(부품 맞춤·위치 편차 → 모든 단계가 같이 늦어짐, 셀별 cv) × 단계별 작은 흔들림. 교시 속도보다 빨라지지 않음
-  const T = m.cfg.timing, fOp = lognormal(K, T.cv[cell.id] ?? 0.05);
-  const steps = cycleScaled(K, cell.id, p.type, buildSteps(cell.id, ctx)).map((s) => ({ ...s, ms: Math.max(1, Math.round(s.sec * 1000 * Math.max(0.95, fOp * lognormal(K, T.stepCv)))) }));
-  const ms = minorStop(K, cell.id, steps.length);
+  const T = m.cfg.timing, B = cell.base ?? cell.id, fOp = lognormal(K, T.cv[B] ?? 0.05);   // B: 셀 설정 키 (병렬 2호기 C03B → C03)
+  const built = buildSteps(B, ctx), kind = recipeKind(B, p);
+  const steps = (kind === 'normal' ? cycleScaled(K, B, p.type, built) : built).map((s) => ({ ...s, ms: Math.max(1, Math.round(s.sec * 1000 * Math.max(0.95, fOp * lognormal(K, T.stepCv)))) }));
+  const ms = minorStop(K, B, steps.length);
   if (ms) steps.splice(ms.at, 0, ms.step);
   cell.pendingStart = false;
   cell.check = { state: 'WORK', wo: p.woId, defects: [], t: m.now };   // 셀 안 품질 상태 (docs/15 2절): 작업 수행 → 결과 확인 → OK·FIX·NOFIX·HOLD
@@ -39,7 +40,8 @@ export function startOp(K, cell) {
   nextStep(K, cell);
 }
 
-// 셀 총 사이클 합산 규칙 (docs/15 5절): 총 사이클만 입력(실측·사양)이고 그 셀 단계 키가 모두 DEMO면 단계를 비율대로 축척(DERIVED),
+// 셀 총 사이클 합산 규칙 (docs/15 5절): 정상 생산 레시피에만 적용 — 재검사·원공정 복귀·C08 재작업은 각자 timing 키 그대로 (recipeKind).
+// 총 사이클만 입력(실측·사양)이고 그 셀 단계 키가 모두 DEMO면 단계를 비율대로 축척(DERIVED),
 // 단계 키에 실측·사양이 있으면 단계를 쓰고 총 사이클은 검증값 (차이 > 10%면 경고 로그 1회). 둘을 더하지 않는다.
 function cycleScaled(K, cellId, type, steps) {
   const m = K.m, cyc = m.cfg.time[`${cellId}.cycle.${type}`];

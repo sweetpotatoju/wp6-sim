@@ -5,7 +5,7 @@
 // 움직이지 않는 부분은 레이어별로 재질별 병합(mergeStatic) (천장 조명 없음). 벽·지붕은 그림자를 만들지 않음.
 import * as THREE from 'three';
 import { BUILDING_SPEC as B } from '../config/building.js';
-import { CELLS } from '../config/layout.js';
+import { CELLS, BUILDING } from '../config/layout.js';
 import { GFX } from './lighting.js';
 const LOW = GFX === 'low';   // ?gfx=low: 건물 밖 가로수·트럭 · 천장 배관·트레이 생략 (B-8)
 import { MAT, std, put, box, cyl, floorBox, flat, mergeStatic, tuneShadows } from './kit.js';
@@ -187,7 +187,16 @@ export function buildBuilding(scene) {
     for (const s of ['N', 'S', 'W', 'E']) L[`wall${s}`].traverse((o) => { if (o.userData.outer) o.visible = all; });
     for (const mt of mats) { mt.clippingPlanes = m === 'section' ? cut : null; mt.needsUpdate = true; }
     ground.material.clippingPlanes = null;
+    hideWest();
   }
+  // What-if 병렬 증설(Phase 4) 배치: 건물 밖 서쪽 가상 증설 구역 — 서쪽 벽·기둥을 숨기고 빗금 바닥으로 표시 (기본 배치는 해당 없음)
+  const V = BUILDING.virtual;
+  if (V) {
+    const tex = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#d9c7a3'; g.fillRect(0, 0, w, h); g.strokeStyle = '#c0892f'; g.lineWidth = 6; for (let i = -h; i < w + h; i += 22) { g.beginPath(); g.moveTo(i, h); g.lineTo(i + h, 0); g.stroke(); } }, [(V.x1 - V.x0) / 3, 40 / 3]);
+    const slab = new THREE.Mesh(new THREE.PlaneGeometry(V.x1 - V.x0, 40), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, transparent: true, opacity: 0.85 }));
+    slab.rotation.x = -Math.PI / 2; slab.position.set((V.x0 + V.x1) / 2, 0.002, 0); slab.userData.virtual = true; root.add(slab);
+  }
+  const hideWest = () => { if (V) { L.wallW.visible = false; L.colW.visible = false; } };
   setMode('process');
   // 지붕 제거 보기: 카메라가 건물 밖 어느 쪽에 있으면 그쪽 벽 기둥 + 그쪽 셀 뒤 기둥 줄을 숨김 (벽이 안쪽 면만 그려 자동으로 안 보이는 것과 같은 규칙)
   function update(cam) {
@@ -195,6 +204,7 @@ export function buildBuilding(scene) {
     L.colS.visible = !(proc && p.z > Z); L.colIntS.visible = !(proc && p.z > Z);
     L.colN.visible = !(proc && p.z < -Z); L.colIntN.visible = !(proc && p.z < -Z);
     L.colE.visible = !(proc && p.x > X); L.colW.visible = !(proc && p.x < -X);
+    hideWest();
   }
   return { root, layers: L, setMode, update, get mode() { return mode; } };
 }

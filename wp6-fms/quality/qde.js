@@ -49,7 +49,7 @@ export function canReturn(m, p, cellId, defects, { ignoreSev = false } = {}) {
     if (!recs.some((r) => hasTools(cellId, r))) fails.push(`R2 ${cellId} 로봇에 필요한 툴 없음 (${recs[0].tools.join('·')})`);
     if (!recs.some((r) => accessible(p, r))) fails.push(`R3 ${d.code} 작업 부위 접근 불가 — 제품이 ${p.stage} 단계 (${recs[0].accessibleBefore} 전까지만 가능)`);
   }
-  if (!shortestPath(network(), 'C07', cellId)) fails.push(`R4 C07 → ${cellId} 경로 없음`);
+  if (!shortestPath(network(m.cfg.parallel ?? {}), 'C07', cellId)) fails.push(`R4 C07 → ${cellId} 경로 없음`);
   if (!c || c.role !== 'process' || c.fault || c.stopped || c.maint || c.warn) fails.push(`R5 ${cellId} 안전 조건 불충족 (${c?.fault ? '고장' : c?.maint ? '정비 중' : c?.stopped ? '정지' : c?.warn ? '경고' : '생산 셀 아님'})`);
   const util = c ? ((c.acc.BUSY ?? 0) + (c.state === 'BUSY' ? m.now - c.since : 0)) / Math.max(1, m.now) : 0;
   if (util > Q.returnUtilMax) fails.push(`R6 ${cellId} 가동률 ${Math.round(util * 100)}% > ${Math.round(Q.returnUtilMax * 100)}% (병목 보호)`);
@@ -132,16 +132,16 @@ export function createQde(K) {
 
   // ── 셀 안 확인 (효과 'check') ──
   function cellCheck(cell, p) {
-    const codes = CHECK_CODES[cell.id] ?? [];
+    const codes = CHECK_CODES[cell.base ?? cell.id] ?? [];
     const cand = p.defects.filter((d) => !d.fixed && !d.detected && !d.escape && codes.includes(d.code));
-    const found = cand.filter((d) => d.forceDetect || K.rand('inspect') < (Q().checkDetect[cell.id] ?? 0));
+    const found = cand.filter((d) => d.forceDetect || K.rand('inspect') < (Q().checkDetect[cell.base ?? cell.id] ?? 0));
     m.stats.inCell.checks++;
     for (const d of found) { d.detected = true; d.detectedAt = cell.id; }
     if (!found.length) return setCheck(cell, p, 'OK');
     m.stats.inCell.found += found.length;
     const acts = found.map((d) => {
       let act = DEFECT_RULES[d.code]?.inCell?.[d.sev] ?? 'NOFIX';
-      const rec = act === 'FIX' ? findRecipe(p, cell.id, d, 'inCell') : null;
+      const rec = act === 'FIX' ? findRecipe(p, cell.base ?? cell.id, d, 'inCell') : null;
       if (act === 'FIX' && (!rec || (d.fixes ?? 0) >= Q().maxFixInCell)) act = 'NOFIX';
       return { d, act, rec };
     });

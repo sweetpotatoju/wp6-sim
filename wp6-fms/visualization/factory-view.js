@@ -17,6 +17,7 @@ function hatchMat() {
   return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 });
 }
 import { CELL_EQUIP } from '../config/cells.js';
+import { baseOf } from '../config/parallel.js';
 import { network } from '../logistics/network.js';
 import { amrPose } from '../logistics/motion.js';
 import { productPose } from '../logistics/placement.js';
@@ -109,7 +110,7 @@ export class FactoryView {
     if (side && c.role !== 'quality') { const dr = put(makeSafetyDoor(), side === 'back' ? W / 2 - 1.4 : side === 'west' ? -W / 2 : W / 2, 0, side === 'back' ? -D / 2 : -D / 2 + 1.2, g); if (side !== 'back') dr.rotation.y = Math.PI / 2; }
     // 설비·로봇
     // C05는 해밍 설비 두 구성(press · roller)을 모두 만들어 두고 설정(m.cfg.hemEquip)에 맞는 것만 보인다
-    const eq = CELL_EQUIP[c.id] ?? { robots: [], equip: [] }, equip = {}, hemParts = [];
+    const eq = CELL_EQUIP[baseOf(c.id)] ?? { robots: [], equip: [] }, equip = {}, hemParts = [];   // 병렬 2호기(C03B)는 1호기와 같은 설비 구성
     for (const e of eq.equip) { const b = buildEquipment(e); b.cfg = e; b.group.position.set(e.lx, 0, e.lz); b.group.rotation.y = e.rot ?? 0; g.add(b.group); mergeStatic(b.group, objectsIn(b.parts)); (equip[e.kind] ??= []).push(b); if (e.hem) hemParts.push({ hem: e.hem, obj: b.group }); }
     const robots = eq.robots.map((r) => {
       // 베이스는 작업 방향(도킹한 AMR 쪽)으로 돌려 설치 — J1이 0° 근처에서 움직인다

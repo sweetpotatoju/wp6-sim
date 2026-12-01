@@ -6,7 +6,7 @@ const headingOf = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);   // three.js rota
 
 // amr.motion = { pts: [{ t, node }], from } — pts[0].t 이전에는 출발 위치에서 대기
 export function amrPose(m, amr, t) {
-  const net = network(), mo = amr.motion;
+  const net = network(m.cfg.parallel ?? {}), mo = amr.motion;
   const at = (id) => net.nodes[id];
   if (!mo) { const n = at(amr.at); return { x: n.x, z: n.z, heading: n.heading ?? amr.heading ?? 0, moving: false }; }
   const pts = mo.pts;

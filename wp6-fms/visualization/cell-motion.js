@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { planCell, MOTION_CELLS, robotGeom, homeQ, homePose, cellToRobot, robotToCell, carriedOrigin } from '../operations/motion-plan.js';
 import { frameFromAxis, ik, fk } from '../equipment/kinematics.js';
 import { frameOf } from '../config/layout.js';
+import { baseOf } from '../config/parallel.js';
 import { makeProduct, maskParts } from './carriers.js';
 import { node } from './models.js';
 
@@ -36,8 +37,8 @@ export class CellMotion {
   update(m, t) {
     const out = { products: new Map(), clamps: new Map() };
     for (const [cid, v] of Object.entries(this.view.cells)) {
-      if (!v.robots.length && !MOTION_CELLS.includes(cid)) continue;
-      const plan = MOTION_CELLS.includes(cid) && m.cells[cid] ? planCell(m, cid, t) : { robots: {} };
+      if (!v.robots.length && !MOTION_CELLS.includes(baseOf(cid))) continue;
+      const plan = MOTION_CELLS.includes(baseOf(cid)) && m.cells[cid] ? planCell(m, cid, t) : { robots: {} };
       const amr = m.cells[cid]?.slot ? m.amrs[m.cells[cid].slot] : null;
       const pid = amr ? amr.productId ?? amr.lastProductId : null;
       if (pid && plan.clamps != null) out.clamps.set(amr.id, plan.clamps);

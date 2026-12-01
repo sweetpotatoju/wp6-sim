@@ -2,6 +2,7 @@
 // 제품은 소속(p.at)에 따라: AMR 위(셀·포켓·이동 중) / 그리퍼 / C05 해밍 지그 / 출하 랙 / 격리 랙.
 import { amrPose } from './motion.js';
 import { frameOf, frameToWorld } from '../config/layout.js';
+import { baseOf } from '../config/parallel.js';
 import { CELL_EQUIP, PRODUCT_Y } from '../config/cells.js';
 
 export const DECK_Y = 0.9;            // AMR 상판 높이 (기존 amr.glb 지그 상판 0.9 m)
@@ -10,7 +11,7 @@ export const MAINJIG_H = 0.18, FIXTURE_H = 0.17;
 export const carrierOf = (m, productId) => Object.values(m.amrs).find((a) => a.productId === productId) ?? null;
 
 export function hemJigPose(cellId = 'C05') {
-  const f = frameOf(cellId), hj = CELL_EQUIP[cellId].equip.find((e) => e.hemJig)?.hemJig;
+  const f = frameOf(cellId), hj = CELL_EQUIP[baseOf(cellId)].equip.find((e) => e.hemJig)?.hemJig;
   const w = frameToWorld(f, hj.lx, hj.lz);
   return { x: w.x, y: hj.y, z: w.z, heading: f.yaw + Math.PI };   // AMR 위와 같은 방향 (이재 중 회전 없음)
 }

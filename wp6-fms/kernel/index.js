@@ -9,12 +9,15 @@ import { next, fnv } from './rng.js';
 import { createModel, setCellState } from './model.js';
 import { faultHandlers, scheduleRandomFault } from './faults.js';
 import { kpi } from './kpi.js';
+import { flowSnapshot, flowWindow } from './analysis.js';
+import { classifyBottleneck } from './bottleneck.js';
 import { createFleet } from '../logistics/fleet.js';
 import { onStepEnd, suspend, restore, setSpeed } from '../cells/cell-machine.js';
 import { createOcs } from '../ocs/ocs.js';
 import { createAgent } from '../agent/agent.js';
 import { reorderLot } from './lots.js';
 import { applyTiming } from '../config/timing/index.js';
+import { profileOverrides } from '../config/timing/profiles.js';
 import { createQde } from '../quality/qde.js';
 import { createMaterial } from '../logistics/material.js';
 
@@ -34,6 +37,8 @@ export function createSim({ seed = 1, scenario = null, overrides = {}, snapshot 
   if (snapshot) m = structuredClone(snapshot);
   else {
     const ov = { ...(scenario?.overrides ?? {}), ...overrides };
+    // 공정시간 프로필 (config/timing/profiles.js): 프로필 값 위에 직접 지정한 time·timeSrc를 다시 얹는다 — 기본 실행은 프로필 없음
+    if (ov.timingProfile) { const pt = profileOverrides(ov.timingProfile); ov.time = { ...pt.time, ...ov.time }; ov.timeSrc = { ...pt.timeSrc, ...ov.timeSrc }; }
     let cfg = merge({ ...POLICIES, products: PRODUCTS }, ov);
     // 공정시간을 바꾸면 파생 필드를 다시 채우고, 그 밖의 직접 지정(예: faults.mtbfH)은 그 위에 다시 적용 (P10)
     if (ov.time || ov.timeSrc) { const { time, timeSrc, ...rest } = ov; cfg = merge(applyTiming(cfg), rest); }
@@ -195,6 +200,9 @@ export function createSim({ seed = 1, scenario = null, overrides = {}, snapshot 
     agent: { decide: (id, d, opt) => K.agent.decide(id, d, opt, 'operator') },
     setMode(mode) { if (['manual', 'auto'].includes(mode)) { m.agent.mode = mode; K.log('OPS_MODE', { mode }); } },
     kpi() { return kpi(m); },
+    // Phase 2 흐름 분석: since = 앞서 받은 flowSnapshot (없으면 0시부터) → 측정 구간 지표 + 병목 분류
+    flowSnapshot() { return flowSnapshot(m); },
+    flow(since = null) { const w = flowWindow(since, flowSnapshot(m)); return { ...w, bottleneck: classifyBottleneck(w) }; },
     wipCap: () => K.fleet.wipCapNow(), holdAmrs: () => K.fleet.holdAmrs(),   // P12 WIP 상한 (HOLD AMR 차감) 확인용
     snapshot() { return structuredClone(m); },
     hash() { return m.hash.toString(16).padStart(8, '0'); },

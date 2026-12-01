@@ -4,8 +4,11 @@
 // 실행 뒤 10분 동안의 KPI를 실행 전 같은 길이 구간과 비교해 제안 카드에 붙인다.
 import { upstreamOf } from '../ocs/gate.js';
 import { createSim } from '../kernel/index.js';
+import { baseOf } from '../config/parallel.js';
 
 const NAME = { C01: '공급·키팅', C02: '안착·보정', C03: '가접·본용접', C04: '실링', C05: '해밍', C06: '정밀 장착', C07: '검사', C08: '재작업', C09: '양품·출하' };
+// 병렬 2호기(What-if C03B)는 공정 이름 + 호기
+const nameOf = (id) => NAME[id] ?? (NAME[baseOf(id)] ? `${NAME[baseOf(id)]} ${String(id).slice(3)}호기` : '');
 
 export function createAgent(K) {
   const m = K.m, O = m.cfg.ops, A = m.agent;
@@ -111,7 +114,7 @@ export function createAgent(K) {
       if (c.warn && !wt?.silent && !c.stopped && !c.maint && !open(`EQ1:${id}`) && cool(`EQ1:${id}:${c.warn.since}`, 1e9)) {
         propose({
           key: `EQ1:${id}`, rule: 'R-EQ1', cell: id, severity: 'alarm',
-          title: `설비 이상 발생 (${id} ${NAME[id]})`, obs: `${wt?.label ?? c.warn.code} 감지 · 방치 시 ${Math.round(m.cfg.faults.warnEscalateS)}초 뒤 고장 전이 · 결함률 ×${wt?.defectMul ?? 1}`,
+          title: `설비 이상 발생 (${id} ${nameOf(id)})`, obs: `${wt?.label ?? c.warn.code} 감지 · 방치 시 ${Math.round(m.cfg.faults.warnEscalateS)}초 뒤 고장 전이 · 결함률 ×${wt?.defectMul ?? 1}`,
           analysis: `${id} 작업 중단 시 ${up ?? '상류'} 이후 흐름 정지. 계속 운전하면 불량·고장 위험`,
           options: [
             { key: 'A', label: `${id} 일시 정지 · 미처리 물량은 ${up}에서 대기 · 정비 후 재개`, actions: [{ code: 'CELL_STOP', target: id }, ...(up && up !== 'C01' ? [{ code: 'FEED_HOLD', target: up }] : []), { code: 'MAINT', target: id }] },
@@ -127,7 +130,7 @@ export function createAgent(K) {
         if (up && m.cells[up]?.holdOut) actions.push({ code: 'FEED_RESUME', target: up });
         propose({
           key: `EQ2:${id}`, rule: 'R-EQ2', cell: id, severity: 'info',
-          title: `${id} ${NAME[id]} 재개 가능`, obs: `${id} 정지 상태 · 설비 이상·경고·정비 없음`,
+          title: `${id} ${nameOf(id)} 재개 가능`, obs: `${id} 정지 상태 · 설비 이상·경고·정비 없음`,
           analysis: `재개하면 ${up ?? '상류'} 대기 물량부터 흐름 회복`,
           options: [{ key: 'A', label: `${id} 재개${actions.length > 1 ? ` · ${up} 배출 재개` : ''}`, actions, twin: false }],
           recommended: 'A',
@@ -174,7 +177,7 @@ export function createAgent(K) {
       if (!dn.every((x) => !x.stopped && !x.maint && !x.fault) || !cool(`EQ3:${c.id}`, 60)) continue;
       propose({
         key: `EQ3:${c.id}`, rule: 'R-EQ3', cell: c.id, severity: 'info',
-        title: `${c.id} ${NAME[c.id]} 배출 보류 해제 가능`, obs: `${c.id} 배출 보류 중 · 하류 ${dn.map((x) => x.id).join('·')} 정상 운전`,
+        title: `${c.id} ${nameOf(c.id)} 배출 보류 해제 가능`, obs: `${c.id} 배출 보류 중 · 하류 ${dn.map((x) => x.id).join('·')} 정상 운전`,
         analysis: '보류 원인이 해소됨 — 해제하면 대기 물량이 다시 흐름',
         options: [{ key: 'A', label: `${c.id} 배출 재개`, actions: [{ code: 'FEED_RESUME', target: c.id }], twin: false }],
         recommended: 'A',
@@ -200,7 +203,7 @@ export function createAgent(K) {
         const fix = { C04: '노즐 클리닝', C03: '팁 드레싱·전류 점검', C05: '롤러·앤빌 점검', C06: '너트러너 재보정', C02: '로케이터 재보정' }[cell] ?? '정비';
         propose({
           key: `QA1:${cell}`, rule: 'R-QA1', cell, severity: 'warn',
-          title: `검사 NG 증가 — 원인 추정 ${cell} ${NAME[cell]}`, obs: `최근 ${A.ngWin.length}대 중 NG ${ngs.length}대 (${Math.round((100 * ngs.length) / A.ngWin.length)}%) · 주 결함 ${code} ${m.cfg.defects[code].label} ${n}건`,
+          title: `검사 NG 증가 — 원인 추정 ${cell} ${nameOf(cell)}`, obs: `최근 ${A.ngWin.length}대 중 NG ${ngs.length}대 (${Math.round((100 * ngs.length) / A.ngWin.length)}%) · 주 결함 ${code} ${m.cfg.defects[code].label} ${n}건`,
           analysis: `결함 ${code}의 원인 공정은 ${cell} — 설비 경고는 없지만 품질 저하 (센서로 안 잡히는 이상 추정)`,
           options: [
             { key: 'A', label: `${cell} 일시 정지 · ${fix} · 정비 후 재개`, actions: [{ code: 'CELL_STOP', target: cell }, { code: 'MAINT', target: cell }] },
@@ -221,7 +224,7 @@ export function createAgent(K) {
       const fix = { C04: '노즐 클리닝', C03: '팁 드레싱·전류 점검', C05: '롤러·앤빌 점검', C06: '너트러너 재보정', C02: '로케이터 재보정', C01: '카트 위치·그리퍼 점검' }[cell] ?? '정비';
       propose({
         key: `QA3:${cell}`, rule: 'R-QA3', cell, severity: 'warn',
-        title: `셀 안 확인 결함 반복 — ${cell} ${NAME[cell]}`, obs: `최근 ${O.qa3WindowMin}분 셀 안 확인 결함 ${xs.length}건 · 주 결함 ${code} ${m.cfg.defects[code]?.label ?? ''} ${n}건 (현장 보정으로 메우는 중)`,
+        title: `셀 안 확인 결함 반복 — ${cell} ${nameOf(cell)}`, obs: `최근 ${O.qa3WindowMin}분 셀 안 확인 결함 ${xs.length}건 · 주 결함 ${code} ${m.cfg.defects[code]?.label ?? ''} ${n}건 (현장 보정으로 메우는 중)`,
         analysis: `같은 셀에서 결함이 반복 → 사이클 증가·유출 위험. 설비 상태(${fix} 대상) 이상 추정`,
         options: [
           { key: 'A', label: `${cell} 일시 정지 · ${fix} · 정비 후 재개`, actions: [{ code: 'CELL_STOP', target: cell }, { code: 'MAINT', target: cell }] },

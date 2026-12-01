@@ -69,6 +69,12 @@ data-in/timing.csv   현장에서 받는 표 (엑셀로 편집) — key, value, 
 
 - README·문서의 수치(예: UPH 38.6, SC-6 표)도 "DEMO_PLACEHOLDER 기준 추정"으로 표기를 바꿉니다.
 
+### 3.1 선택형 프로필 · ASSUMED 출처 (What-if Phase 1 — [17번](17_whatif-phase1-2.md))
+- 출처에 `ASSUMED`(근거 자료 없이 정한 가정값) 추가 — `DEMO_PLACEHOLDER`(시연용 임시값)와 구분.
+- `config/timing/profiles.js`: HOOD ASSY 사양 재배분 B안(680초)·C안(630초, 잠정). `site.js`와 달리 기본 실행에 섞이지 않고 overrides(`timingProfile`)·`?timing=`으로만 적용.
+- 프로필이 있으면 KPI `basis.profile`·`basis.byProduct`로 제품별 표시 (예: `HOOD C안 630초 (잠정) · 실측 아님 · DOOR 시연용`).
+- 셀 총 사이클 축척은 정상 생산 레시피에만 (`recipeKind`) — 재검사·원공정 복귀·C08 재작업은 제외.
+
 ## 4. 이행 방법 (코드 변경 범위)
 1. 현재 숫자를 **값 그대로** `default.js`로 옮김 → 재현 해시 불변 확인 (동작 변화 0).
 2. `sequences.js`·`policies.js`·`fleet.js`가 `TIMING` 키를 읽도록 교체.

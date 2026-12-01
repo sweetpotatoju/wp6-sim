@@ -5,8 +5,11 @@ import { createSim } from '../kernel/index.js';
 import { CMD_LABEL, upstreamOf } from '../ocs/gate.js';
 import { currentLot } from '../kernel/lots.js';
 import { KIND_KO, defectText } from '../quality/qde.js';
+import { baseOf } from '../config/parallel.js';
 
 const NAME = { C01: '공급·키팅', C02: '안착·보정', C03: '가접·본용접', C04: '실링', C05: '해밍', C06: '정밀 장착', C07: '검사', C08: '재작업', C09: '양품·출하', C10: '대기·충전', JCS: '변형지그 교체' };
+// 병렬 2호기(What-if C03B)는 공정 이름 + 호기
+const nameOf = (id) => NAME[id] ?? (NAME[baseOf(id)] ? `${NAME[baseOf(id)]} ${String(id).slice(3)}호기` : '');
 const ST = { IDLE: '대기', BUSY: '작업 중', DONE: '배출 대기', BLOCKED: '막힘', FAULT: '설비 이상', STOPPED: '정지 중', MAINT: '정비 중', WAIT_MAT: '자재·랙 대기' };
 const PN = { HOOD: '후드', DOOR: '도어' };
 const pct = (v) => `${Math.round(v * 100)}%`;
@@ -26,17 +29,22 @@ export const TOOLS = {
       + `셀: 작업 ${cs.filter(([, c]) => c.state === 'BUSY').length} · 막힘 ${cs.filter(([, c]) => c.state === 'BLOCKED').length}${bad.length ? ` · ⚠ ${bad.join(', ')}` : ' · 이상 없음'}\n`
       + `다음 투입: ${lot ? `${lot.id} ${PN[lot.type]} (${lot.done}/${lot.qty})` : '없음'} · 대기 중인 Agent 제안 ${m.agent.proposals.filter((p) => p.status === 'PENDING').length}건`;
   },
+  // 병목 4유형 (kernel/bottleneck.js) — 시뮬레이션 0시부터 지금까지의 시간 분해로 판정. 수치는 모두 계산된 실행값
   bottleneck(sim) {
-    const cs = Object.entries(sim.kpi().cells).sort((a, b) => b[1].util - a[1].util);
-    const [id, c] = cs[0], blk = Object.entries(sim.kpi().cells).sort((a, b) => b[1].blocked - a[1].blocked)[0];
-    return { text: `병목은 ${id} ${NAME[id]} (가동률 ${pct(c.util)}). 그다음 ${cs.slice(1, 3).map(([i, x]) => `${i} ${pct(x.util)}`).join(' · ')}.\n막힘이 가장 긴 셀은 ${blk[0]} (${pct(blk[1].blocked)}) — 병목 앞에서 제품이 기다립니다.`, focus: id };
+    const f = sim.flow(), b = f.bottleneck, p = b.primary, top = b.ranking[0];
+    if (!top) return { text: '아직 처리한 셀이 없어 병목을 판단할 수 없어요.', focus: null };
+    const id = p.cell ?? top.id;
+    const head = p.cell && !p.weak ? `병목은 ${id} ${nameOf(id)} — ${p.label}.` : `병목은 ${id} ${nameOf(id)} (가장 바쁜 셀, 포화 아님 · 자체 점유 ${pct(top.self)}). 주 제약: ${p.label}.`;
+    const lines = [head, p.text, ...b.findings.slice(0, 3).map((x) => `· [${x.label}] ${x.text}`)];
+    lines.push(`(시뮬레이션 0시부터 ${Math.round(f.windowH * 60)}분 기준${f.windowH < 1 ? ' — 초반이라 값이 흔들릴 수 있음' : ''} · 공정시간 ${sim.kpi().basis.label})`);
+    return { text: lines.join('\n'), focus: id };
   },
   cell(sim, id) {
     const m = sim.model, c = m.cells[id];
     if (id === 'JCS') return { text: `JCS 변형지그 교체: ${m.jcs.swap ? `${m.jcs.swap.amr} ${m.jcs.swap.from} → ${m.jcs.swap.to} 교체 중` : '대기'} · 교체 ${m.stats.swaps}회`, focus: id };
-    if (c.role !== 'process') return { text: `${id} ${NAME[id]}: 충전 중 AMR ${Object.values(m.amrs).filter((a) => a.charging).length}대 · 대기 ${Object.values(m.amrs).filter((a) => a.state === 'IDLE').length}대`, focus: id };
+    if (c.role !== 'process') return { text: `${id} ${nameOf(id)}: 충전 중 AMR ${Object.values(m.amrs).filter((a) => a.charging).length}대 · 대기 ${Object.values(m.amrs).filter((a) => a.state === 'IDLE').length}대`, focus: id };
     const k = sim.kpi().cells[id], op = c.op, s = op && op.idx >= 0 ? op.steps[op.idx] : null, amr = c.slot && m.amrs[c.slot];
-    let t = `${id} ${NAME[id]}: ${ST[c.state] ?? c.state}${amr?.woId ? ` · ${PN[m.wos[amr.woId].type]} ${amr.woId}` : ''}`;
+    let t = `${id} ${nameOf(id)}: ${ST[c.state] ?? c.state}${amr?.woId ? ` · ${PN[m.wos[amr.woId].type]} ${amr.woId}` : ''}`;
     if (s) t += `\n지금 단계: ${s.name} (남은 ${sec(op.remaining ?? op.stepT1 - m.now)}, ${op.idx + 1}/${op.steps.length})`;
     t += `\n처리 ${c.processed}대 · 가동률 ${pct(k.util)} · 막힘 ${pct(k.blocked)}`;
     if (c.warn) t += `\n⚠ 경고: ${m.cfg.faults.warnTypes[c.warn.code]?.label ?? c.warn.code}`;

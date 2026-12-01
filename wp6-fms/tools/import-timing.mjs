@@ -1,7 +1,7 @@
 // 실측·사양 공정시간 가져오기 (docs/13 2절) — CSV → config/timing/site.js
 //   node wp6-fms/tools/import-timing.mjs <timing.csv> [--out <site.js>] [--check]
 // CSV 열: key,value,unit,source,ref,date,note  (첫 줄 머리글, 엑셀에서 'CSV UTF-8'로 저장)
-//   source: MEASURED | VENDOR_SPEC | DEMO_PLACEHOLDER · value 빈칸 = 입력 없음(null) · 키 목록은 config/timing/default.js
+//   source: MEASURED | VENDOR_SPEC | DERIVED | ASSUMED | DEMO_PLACEHOLDER · value 빈칸 = 입력 없음(null) · 키 목록은 config/timing/default.js
 // --check: 검사만 하고 파일을 쓰지 않음. 오류가 있으면 종료 코드 1.
 import fs from 'node:fs';
 import path from 'node:path';

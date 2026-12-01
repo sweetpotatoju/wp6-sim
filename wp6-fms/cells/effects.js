@@ -30,7 +30,7 @@ function roll(K, p, cell, codes) {
       if (bad) addDefect(K, p, code, { points: bad });
     } else if (K.rand('defect') < d.p * mul) addDefect(K, p, code);
   }
-  applyForced(K, p, cell.id);
+  applyForced(K, p, cell.base ?? cell.id);
 }
 
 export function applyEffect(K, cell, effect) {

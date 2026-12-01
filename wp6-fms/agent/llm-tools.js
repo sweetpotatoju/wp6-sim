@@ -18,7 +18,7 @@ const commands = {
 
 export const LLM_TOOLS = [
   { name: 'get_overview', description: '공장 전체 요약: 출하·UPH·진행 중 대수·NG, 이상 셀, 다음 투입 로트, 대기 중인 Agent 제안 수', input_schema: obj() },
-  { name: 'get_bottleneck', description: '가동률이 가장 높은 셀(병목)과 막힘이 가장 긴 셀', input_schema: obj() },
+  { name: 'get_bottleneck', description: '병목 판정 — Cell 작업시간 병목 · AMR 운송·교대 병목 · WIP 부족 · 공정 간 적체를 구분하고 셀별 정미 작업·교대 손실·막힘 근거를 시뮬레이션 실행값으로 돌려줌', input_schema: obj() },
   { name: 'get_cell', description: '셀 하나의 상태·지금 단계·남은 시간·처리 대수·가동률·경고. 멈춰 있으면 이유도 함께', input_schema: obj({ cell: str('C01~C10 또는 JCS') }) },
   { name: 'explain_cell', description: '셀이 왜 지금 상태인지(고장·정비·정지 명령·자재 대기·하류 막힘 등)와 관련 Agent 제안', input_schema: obj({ cell: str('C01~C09') }) },
   { name: 'get_amr', description: 'AMR 한 대의 상태·위치·목적지·운반 중인 제품·배터리', input_schema: obj({ amr: str('AMR-01 형식') }) },

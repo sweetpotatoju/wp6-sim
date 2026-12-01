@@ -7,6 +7,15 @@ const S = (id, name, sec, effect = null) => ({ id, name, sec, effect });
 // 셀 안 품질 확인 단계 (P11, docs/15 2절) — 로봇은 앞 단계가 끝난 자세로 대기(hold), 효과 'check'가 QDE 셀 판단을 부른다
 const CHK = (id, name, sec) => ({ id, name, sec, effect: 'check', hold: true });
 
+// 이번 작업의 레시피 종류 — 'normal'(정상 생산) · 'return'(원공정 복귀 재작업) · 'recheck'(재작업 뒤 재검사) · 'rework'(C08)
+// 셀 총 사이클(Cxx.cycle.<제품>) 축척은 정상 생산 레시피에만 적용한다 (cells/cell-machine.js). buildSteps의 분기도 이 함수를 쓴다.
+export function recipeKind(cellId, p) {
+  if (cellId === 'C08') return 'rework';
+  if (cellId === 'C06' && p.disposition?.kind === 'RETURN' && p.disposition.to === 'C06') return 'return';
+  if (cellId === 'C07' && p.reworkCount > 0 && p.qc === 'reworked') return 'recheck';
+  return 'normal';
+}
+
 export function buildSteps(cellId, ctx) {
   const r = ctx.recipe, p = ctx.product, T = ctx.T;
   switch (cellId) {
@@ -57,7 +66,7 @@ export function buildSteps(cellId, ctx) {
       S('C05-7', '메인지그 재안착', T['C05.reseat'], 'onJig'),
       CHK('C05-CHK', '작업 결과 확인 (해밍 형상·틈새)', T['C05.check']),
     ];
-    case 'C06': if (p.disposition?.kind === 'RETURN' && p.disposition.to === 'C06') {   // 원공정 복귀 (P12): 재작업 레시피만 — 정상 공정을 반복하지 않음
+    case 'C06': if (recipeKind('C06', p) === 'return') {   // 원공정 복귀 (P12): 재작업 레시피만 — 정상 공정을 반복하지 않음
       const codes = p.defects.filter((d) => d.detected && !d.fixed && d.cell === 'C06').map((d) => d.code);
       return [
         S('C06-1', '복귀 도착·재작업 레시피 로드', T['C06.arrive']),
@@ -73,7 +82,7 @@ export function buildSteps(cellId, ctx) {
       S('C06-5', '툴 복귀·배출', T['C06.exit'], 'mounted'),
       CHK('C06-CHK', '작업 결과 확인 (힌지 위치·토크)', T['C06.check']),
     ];
-    case 'C07': return p.reworkCount > 0 && p.qc === 'reworked' ? [
+    case 'C07': return recipeKind('C07', p) === 'recheck' ? [
       S('C07-1', '재검사 도착·위치 확인', T['C07.rearrive']),
       S('C07-2', '재검사 스캔 (결함 부위 + 전체)', T['C07.rescan']),
       S('C07-3', '판정 표시', T['C07.judge'], 'inspect'),

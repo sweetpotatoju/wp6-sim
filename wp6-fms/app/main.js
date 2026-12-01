@@ -7,13 +7,32 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createLoop, fmtClock } from './loop.js';
 import { createSim } from '../kernel/index.js';
 import { SCENARIOS } from '../scenarios/index.js';
+import { TIMING_PROFILES } from '../config/timing/profiles.js';
+import { startRun } from '../scenarios/baseline.js';
+import { decodeDef, defToOverrides, runOfDef } from '../scenarios/whatif.js';
 import { FactoryView } from '../visualization/factory-view.js';
+import { useLayout, BUILDING } from '../config/layout.js';
 import { cellDetailHTML } from '../ui/cell-detail.js';
 import { loadWp6Models } from '../visualization/models.js';
 import { Dashboard, clock } from '../ui/dashboard.js';
 import { setupLighting, GFX } from '../visualization/lighting.js';
 import { buildBuilding } from '../visualization/building.js';
 import { TourDirector, approvePending } from './tour.js';
+
+// ?wf=실험정의&seed=N — What-if 비교 재생에서 연 3D 보기 (whatif.html). 결과 표와 같은 실행 규칙(startRun: HOOD 단일 로트·자동·HOLD 10분 뒤 추천안)으로 돈다
+const WF = (() => {
+  const q = new URLSearchParams(location.search), raw = q.get('wf');
+  if (!raw) return null;
+  try {
+    const v = decodeDef(raw);
+    if (!v.ok) throw new Error(v.errors.join(' / '));
+    const seed = Number.isInteger(+q.get('seed')) && +q.get('seed') > 0 ? +q.get('seed') : v.def.run.seeds[0];
+    return { def: v.def, seed };
+  } catch (e) { console.warn('What-if 정의 읽기 실패', e); return { error: String(e.message ?? e) }; }
+})();
+// 병렬 설비 실험(What-if Phase 4)이면 화면을 만들기 전에 그 배치로 바꾼다 (C03-B·C05-B 가상 증설 · 건물 밖 증설 구역) — 기본 실행은 바꾸지 않음
+const WF_PARALLEL = !!(WF?.def && Object.keys(WF.def.parallel ?? {}).length);
+if (WF_PARALLEL) useLayout(WF.def.parallel);
 
 // 기존 프로젝트 자산 (읽기 전용) — wp6-fms/server.mjs가 이 GLB만 공개한다
 const SHARED = '../assets/blender/';
@@ -39,6 +58,10 @@ scene.background = new THREE.Color(0x1a2433);
 scene.fog = new THREE.Fog(0x1a2433, 90, 170);
 const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
 const OVERVIEW = { pos: new THREE.Vector3(0, 64, 54), target: new THREE.Vector3(0, 0, 1) };   // 위 줄 C01~C05가 화면 위쪽 (구성도와 같음) — 84 m 건물 (P14-A)
+if (BUILDING.virtual) {   // 병렬 증설 배치: 서쪽 가상 증설 구역까지 한 화면에 (가운데·거리를 사용 범위에 맞춤)
+  const u = BUILDING.used, cx = (u.x0 + u.x1) / 2, k = (u.x1 - u.x0) / 79.4;
+  OVERVIEW.pos.set(cx, 64 * k, 54 * k); OVERVIEW.target.set(cx, 0, 1);
+}
 const EXTERIOR = { pos: new THREE.Vector3(-62, 46, 74), target: new THREE.Vector3(0, 4, 0) };    // 전체 건물 보기: 건물 밖 남서쪽 공중
 camera.position.copy(OVERVIEW.pos);
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -99,16 +122,32 @@ function setView(mode, moveCam = true) {   // 'building' 전체 건물 · 'proce
 viewSeg.addEventListener('click', (e) => { const b = e.target.closest('button[data-view]'); if (b) setView(b.dataset.view); });
 const scSel = document.getElementById('scenario');
 scSel.innerHTML = Object.entries(SCENARIOS).map(([k, s]) => `<option value="${k}">${s.id} ${s.label}</option>`).join('');
-let sim;
+
+if (WF?.def) scSel.insertAdjacentHTML('afterbegin', `<option value="__wf">What-if: ${WF.def.name.replace(/[<>&"]/g, '')} (시드 ${WF.seed})</option>`);
+let sim, runner = null;
+const advance = (t) => (runner ? (runner.advance(t), !sim.model.halted) : sim.advanceTo(t));
 function start(key, mode = new URLSearchParams(location.search).get('mode') === 'auto' ? 'auto' : 'manual') {   // 화면 기본: 수동 운영 (IMG-5 승인 버튼)
+  if (key === '__wf' && WF?.def) {
+    runner = startRun(defToOverrides(WF.def), WF.seed, runOfDef(WF.def)); sim = runner.sim;   // 자동 운영 (실험 조건)
+    scSel.value = key; loop?.reset();
+    status('sc', `What-if 실험: ${WF.def.name} · 시드 ${WF.seed} · HOOD 단일 로트 · 자동 운영 · ${sim.kpi().basis.label}`, 'ok');
+    return;
+  }
+  runner = null;
   const sc = SCENARIOS[key];
-  sim = createSim({ seed: sc.seed, scenario: sc });
+  // ?timing=hood-b|hood-c — HOOD 사양 재배분 공정시간 프로필 (config/timing/profiles.js). 없으면 기본 DEMO
+  const tp = new URLSearchParams(location.search).get('timing');
+  const profile = tp && TIMING_PROFILES[tp] ? tp : null;
+  sim = createSim({ seed: sc.seed, scenario: sc, overrides: profile ? { timingProfile: profile } : {} });
   sim.setMode(mode);
   scSel.value = key;
   loop?.reset();
-  status('sc', `시나리오: ${sc.id} ${sc.label} · 시드 ${sc.seed}`, 'ok');
+  status('sc', `시나리오: ${sc.id} ${sc.label} · 시드 ${sc.seed}${profile ? ` · 공정시간 ${TIMING_PROFILES[profile].short}` : ''}`, 'ok');
 }
-scSel.addEventListener('change', () => { tour.stop(); start(scSel.value); });
+scSel.addEventListener('change', () => {
+  if (WF_PARALLEL && scSel.value !== '__wf') { location.href = `./?sc=${scSel.value}`; return; }   // 병렬 배치 화면에서 기본 시나리오 → 기본 배치로 다시 열기
+  tour.stop(); start(scSel.value);
+});
 
 // ── 셀 선택·카메라 ─────────────────────────────
 const detail = document.getElementById('detail');
@@ -163,7 +202,7 @@ document.getElementById('btnView').addEventListener('click', () => select(null))
 function showKpi() {
   const k = sim.kpi(), m = sim.model;
   const states = {}; for (const c of Object.values(k.cells)) states[c.state] = (states[c.state] ?? 0) + 1;
-  status('kpi', `출하 <b>${k.shipped}</b> (후드 ${k.shippedBy.HOOD ?? 0} · 도어 ${k.shippedBy.DOOR ?? 0}) · UPH ${k.simH > 0.05 ? k.uph.toFixed(1) : '-'} · 진행 중 ${k.wip} · NG ${k.ng} · 재작업 ${k.reworks} · 격리 ${k.scrapped}${k.basis.estimate ? ` <span class="est" title="공정시간이 DEMO_PLACEHOLDER — 실측값 입력 전 (config/timing)">${k.basis.label}</span>` : ""}`, "ok");
+  status('kpi', `출하 <b>${k.shipped}</b> (후드 ${k.shippedBy.HOOD ?? 0} · 도어 ${k.shippedBy.DOOR ?? 0}) · UPH ${k.simH > 0.05 ? k.uph.toFixed(1) : '-'} · 진행 중 ${k.wip} · NG ${k.ng} · 재작업 ${k.reworks} · 격리 ${k.scrapped}${k.basis.estimate ? ` <span class="est" title="${k.basis.profile ? `${k.basis.profile.label} — ${k.basis.profile.note}` : '공정시간이 DEMO_PLACEHOLDER — 실측값 입력 전 (config/timing)'}">${k.basis.label}</span>` : ""}`, "ok");
   status('lots', `생산지시: ${k.lots.map((l) => `${l.type === 'HOOD' ? '후드' : '도어'} ${l.done}/${l.qty} ${l.state === 'DONE' ? '완료' : l.state === 'RUN' ? '생산중' : '대기'}`).join(' · ')}`, 'ok');
   status('cells', `셀: 작업 ${states.BUSY ?? 0} · 막힘 ${states.BLOCKED ?? 0} · 이상 ${states.FAULT ?? 0} · 정지 ${states.STOPPED ?? 0}`, states.FAULT || states.STOPPED ? 'bad' : 'ok');
   status('amr', `AMR: 이동 ${k.amr.moving} · 셀 안 ${k.amr.inCell} · 대기 ${k.amr.idle} · 충전 ${k.amr.charging} · 평균 SOC ${k.amr.avgSoc.toFixed(0)}% · JCS 교체 ${k.swaps}`, 'ok');
@@ -183,15 +222,15 @@ function meshBreakdown() {
 const perf = { fps: 0, calls: 0, tris: 0, n: 0, t0: performance.now() };
 
 // ── 운영 대시보드 (OCS · Agent) ─────────────────────────────
-const dash = new Dashboard(document.getElementById('dash'), () => sim, { onFocus: (id) => focusOn(id), meta: () => ({ key: scSel.value, scenario: `${SCENARIOS[scSel.value].id} ${SCENARIOS[scSel.value].label}` }) });   // 대화 답에 나온 셀·AMR로 카메라 이동
+const dash = new Dashboard(document.getElementById('dash'), () => sim, { onFocus: (id) => focusOn(id), meta: () => ({ key: scSel.value, scenario: scSel.value === '__wf' ? `What-if ${WF.def.name} (시드 ${WF.seed})` : `${SCENARIOS[scSel.value].id} ${SCENARIOS[scSel.value].label}` }) });   // 대화 답에 나온 셀·AMR로 카메라 이동
 function focusOn(id) { if (id?.startsWith('AMR-')) { select(null); followAmr = id; } else select(id ?? null); }
 
 // ── 시연 모드 (자동 투어, app/tour.js) — 장면마다 시나리오를 새로 시작하고 카메라·탭·자막·승인을 진행기가 조작 ──
 const tourEl = document.getElementById('tour'), btnTour = document.getElementById('btnTour');
 const tour = new TourDirector({
   sim: () => sim,
-  start: (key, mode) => start(key, mode),
-  jump(sec) { const ms = Math.round(sec * 1000); sim.advanceTo(ms); loop.reset(ms); },
+  start: (key, mode) => { if (WF_PARALLEL) { location.href = './?tour=1'; return; } start(key, mode); },
+  jump(sec) { const ms = Math.round(sec * 1000); advance(ms); loop.reset(ms); },
   speed: (x) => setSpeed(x),
   view: (id) => focusOn(id),
   tab(k) { dash.tab = k; dash.render(true); },
@@ -237,9 +276,11 @@ let uiT = 0, loop = null;
 // 주소 매개변수: ?sc=시나리오&t=시작 시각(초)&speed=배속&cell=셀&pause=1&cam=px,py,pz,tx,ty,tz (시연·화면 검증용) · tour=1 시연 모드 (숫자 = 시작 장면)
 const Q = new URLSearchParams(location.search);
 if (Q.get('sc') && SCENARIOS[Q.get('sc')]) scSel.value = Q.get('sc');
+if (WF?.def) scSel.value = '__wf';
+if (WF?.error) setTimeout(() => status('sc', `What-if 정의를 읽지 못해 기본 시나리오로 시작: ${WF.error}`, 'bad'));
 start(scSel.value || 'normal');
 loop = createLoop({
-  advanceTo: (t) => sim.advanceTo(t),
+  advanceTo: (t) => advance(t),
   render(now, rdt) {
     simTime.textContent = `${fmtClock(now)} (${clock(now)})`;
     view.update(sim.model, now);
@@ -272,7 +313,7 @@ const speedSeg = document.getElementById('speedSeg');
 function setSpeed(x) { loop.setSpeed(x); for (const b of speedSeg.children) b.classList.toggle('on', +b.dataset.speed === x); }
 speedSeg.addEventListener('click', (e) => { const b = e.target.closest('button[data-speed]'); if (b) setSpeed(+b.dataset.speed); });
 document.getElementById('btnRestart').addEventListener('click', () => { tour.stop(); start(scSel.value); });
-if (Q.get('t')) { const t0 = Math.round(+Q.get('t') * 1000); sim.advanceTo(t0); loop.reset(t0); }
+if (Q.get('t')) { const t0 = Math.round(+Q.get('t') * 1000); advance(t0); loop.reset(t0); }
 if (Q.get('speed')) setSpeed(+Q.get('speed'));
 if (Q.get('cam')) { const [px, py, pz, tx, ty, tz] = Q.get('cam').split(',').map(Number); camGoal = { pos: new THREE.Vector3(px, py, pz), target: new THREE.Vector3(tx, ty, tz) }; camera.position.copy(camGoal.pos); controls.target.copy(camGoal.target); camGoal = null; }
 if (Q.get('pause')) { loop.setRunning(false); btnRun.textContent = '▶'; }

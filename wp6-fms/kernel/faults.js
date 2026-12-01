@@ -6,7 +6,7 @@ import { suspend, restore } from '../cells/cell-machine.js';
 const expSample = (u, mean) => -Math.log(1 - u) * mean;
 
 export function scheduleRandomFault(K, cellId) {
-  const m = K.m, h = m.cfg.faults.mtbfH[cellId];
+  const m = K.m, h = m.cfg.faults.mtbfH[m.cells[cellId]?.base ?? cellId];   // 병렬 2호기는 1호기와 같은 MTBF (독립 설비)
   if (!m.cfg.faults.random || !h) return;
   K.after(Math.max(1000, Math.round(expSample(K.rand('fault'), h * 3600) * 1000)), 'EQUIP_FAULT', { cell: cellId, code: 'RANDOM', random: true });
 }

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WP6 What-if 실험</title>
+  <link rel="stylesheet" href="ui/wp6.css">
+  <link rel="stylesheet" href="ui/whatif.css">
+</head>
+<body class="wf">
+  <header id="topbar">
+    <div class="brand"><b>WP6</b> What-if 실험 <span class="phase">Phase 3·4 · C/T · AMR · WIP · 병렬 설비</span></div>
+    <div class="clock"><span id="wfStatus">준비</span></div>
+    <div class="controls"><a href="./" class="wf-link">← 시뮬레이터</a></div>
+  </header>
+  <main class="wf-main">
+    <section class="wf-panel wf-cond" aria-labelledby="h-cond">
+      <h2 id="h-cond">① 실험 조건</h2>
+      <div class="wf-row"><label>기본 실험 <select id="preset"></select></label><button type="button" id="btnPreset">불러오기</button></div>
+      <div class="wf-row"><label>이름 <input id="fName" maxlength="60"></label></div>
+      <div class="wf-row"><label>메모 <input id="fNote" maxlength="300"></label></div>
+      <div class="wf-row"><label>기준 공정시간 <select id="fProfile"></select></label></div>
+      <p class="wf-hint" id="profileNote"></p>
+
+      <h3>셀별 C/T (HOOD 정상 생산, 초)</h3>
+      <table class="wf-table wf-ct"><thead><tr><th>셀</th><th>기준</th><th>출처</th><th>What-if</th><th>변화</th></tr></thead><tbody id="ctBody"></tbody></table>
+      <p class="wf-hint">비우면 기준값. 바꾼 값은 가정값(ASSUMED)으로 표시되고 재검사·원공정 복귀·C08 재작업 시간에는 적용되지 않습니다.</p>
+
+      <h3>AMR · WIP</h3>
+      <div class="wf-grid">
+        <label>AMR 대수 <input id="fAmr" type="number" min="1" max="12" step="1"></label>
+        <label>예비 AMR <input id="fReserve" type="number" min="0" max="11" step="1"></label>
+        <label>HOOD 변형지그 <input id="fJigs" type="number" min="1" max="12" step="1"></label>
+        <label>WIP 상한 <input id="fWip" type="number" min="1" max="12" step="1"></label>
+      </div>
+      <p class="wf-hint">최대 12대 (C10 칸). 실제 투입 상한 = min(WIP 상한, 가동 AMR − 예비 − 보류). 배터리·충전·HOLD·예비 정책은 그대로 적용됩니다. HOOD 단일 로트라 DOOR 지그를 단 AMR은 투입되지 않습니다.</p>
+      <h3>AMR 이동·도킹 <small>(비우면 기본값)</small></h3>
+      <div class="wf-grid" id="amrTime"></div>
+
+      <h3>실행 조건</h3>
+      <div class="wf-grid">
+        <label>예열 (h) <input id="fWarm" type="number" min="0" max="4" step="0.5"></label>
+        <label>측정 (h) <input id="fHours" type="number" min="0.5" max="24" step="0.5"></label>
+        <label>시드 <input id="fSeeds" placeholder="1,2,3"></label>
+        <label class="wf-check"><input id="fFaults" type="checkbox"> 설비 고장</label>
+      </div>
+
+      <h3>병렬 설비 <small>(가상 증설 · 독립 자원)</small></h3>
+      <div class="wf-grid" id="parallel"></div>
+      <p class="wf-hint">2대면 같은 공정 셀(예 C03-B)을 1호기 바로 상류 쪽에 추가합니다. 늘어난 길이는 서쪽(C01·C02·투입 구간)으로 밀리고 건물 밖은 가상 증설 구역입니다. AMR은 비어 있는 호기로 가고(1호기 우선), 둘 다 차 있으면 먼저 비는 쪽으로 갑니다. C/T는 호기마다 같습니다.</p>
+
+      <details class="wf-planned"><summary>가상 버퍼 · 복합 개선 (Phase 5 — 미구현)</summary><ul id="planned"></ul></details>
+
+      <p class="wf-est" id="estimate"></p>
+      <ul class="wf-errors" id="errors" role="alert"></ul>
+      <div class="wf-row wf-actions">
+        <button type="button" id="btnRun" class="primary">실행</button>
+        <button type="button" id="btnRunPresets" title="BASE와 기본 실험 전체를 차례로 실행">기본 실험 전체 실행</button>
+        <button type="button" id="btnCancel" hidden>중지</button>
+        <button type="button" id="btnReset">초기화</button>
+      </div>
+      <div class="wf-progress" id="progress" hidden><div class="bar"><i id="progBar"></i></div><span id="progText"></span></div>
+    </section>
+
+    <section class="wf-panel wf-res" aria-labelledby="h-res">
+      <h2 id="h-res">② 결과 비교 <small class="wf-sim">이벤트 시뮬레이션 실행값</small></h2>
+      <p class="wf-hint" id="condText">실험을 실행하면 여기에 결과가 쌓입니다. 같은 조건(시드·측정 시간·예열·고장)끼리 비교하세요.</p>
+      <div id="uphChart"></div>
+      <div id="summary"></div>
+
+      <h3 id="h-replay">③ 비교 재생 <small>(같은 시드 · 같은 시각 · 2D 평면도)</small></h3>
+      <div id="replay" class="rp"></div>
+
+      <h3>④ 실험 목록 <small>(이 브라우저에 저장)</small></h3>
+      <table class="wf-table wf-list"><thead><tr><th>기준</th><th>상세</th><th>실험</th><th>조건</th><th>실행</th><th></th></tr></thead><tbody id="listBody"></tbody></table>
+      <div class="wf-row wf-actions">
+        <button type="button" id="btnCsv">CSV 내보내기</button>
+        <button type="button" id="btnHtml">HTML 보고서</button>
+        <button type="button" id="btnJson">JSON 내보내기</button>
+        <label class="wf-file">JSON 가져오기 <input id="fImport" type="file" accept=".json,application/json"></label>
+        <button type="button" id="btnClear">목록 비우기</button>
+      </div>
+
+      <h3 id="h-detail">⑤ 상세 비교</h3>
+      <div id="detailHead"></div>
+      <div id="cellLegend"></div>
+      <div id="cellChart"></div>
+      <div id="wfDetail"></div>
+    </section>
+  </main>
+  <script type="module" src="ui/whatif.js"></script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+/* What-if 실험 페이지 (Phase 3) — 기본 화면 스타일(wp6.css) 위에 스크롤 가능한 2단 배치 */
+body.wf { overflow: auto; --wf-bg: var(--bg); --wf-ink: var(--text); --wf-ink2: var(--muted); --wf-grid: #22324a; }
+.wf-link { color: #cfe3ff; }
+.wf-main { display: grid; grid-template-columns: minmax(330px, 420px) minmax(0, 1fr); gap: 14px; padding: 58px 14px 24px; align-items: start; }
+.wf-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; min-width: 0; }
+.wf-cond { position: sticky; top: 56px; max-height: calc(100vh - 70px); overflow: auto; }
+.wf-panel h2 { font-size: 15px; margin: 0 0 10px; } .wf-panel h3 { font-size: 13px; margin: 16px 0 6px; color: #cfe3ff; } .wf-panel h3 small, .wf-panel h2 small { color: var(--muted); font-weight: 400; }
+.wf-sim { margin-left: 6px; padding: 1px 8px; border: 1px solid #2f6a4a; border-radius: 10px; color: #7fe0a9 !important; font-size: 11px; }
+.wf-row { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+.wf-row label { display: flex; gap: 8px; align-items: center; flex: 1; min-width: 0; }
+.wf-row label > input, .wf-row label > select { flex: 1; min-width: 0; max-width: none; }
+.wf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; }
+.wf-grid label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
+.wf-grid label.wf-check { flex-direction: row; align-items: center; gap: 6px; color: var(--text); align-self: end; padding-bottom: 4px; }
+input { background: #0f1a2a; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; font: inherit; }
+input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+input.bad { border-color: var(--bad); }
+.wf-ct input { width: 76px; text-align: right; } .wf-ct td { vertical-align: middle; }
+.wf-hint { color: var(--muted); font-size: 11.5px; margin: 4px 0; }
+.wf-est { color: var(--muted); font-size: 12px; border-left: 3px solid #44546b; padding: 4px 8px; margin: 12px 0 6px; background: rgba(127,140,160,0.08); }
+.wf-errors { color: var(--bad); margin: 6px 0; padding-left: 18px; font-size: 12px; } .wf-errors:empty { display: none; }
+.wf-actions { margin-top: 10px; } button.primary { background: var(--accent); color: #06121f; border-color: var(--accent); font-weight: 600; }
+button:disabled { opacity: 0.5; cursor: default; }
+.wf-progress { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.wf-progress .bar { flex: 1; height: 6px; background: #1b2a40; border-radius: 3px; overflow: hidden; } .wf-progress i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.wf-planned { margin-top: 12px; font-size: 12px; color: var(--muted); } .wf-planned summary { cursor: pointer; }
+.wf-list td { vertical-align: middle; } .wf-list td small { color: var(--muted); }
+.wf-list button { padding: 1px 6px; font-size: 11px; }
+.wf-file { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; } .wf-file input { max-width: 190px; }
+#detailHead select { max-width: 320px; }
+@media (max-width: 900px) { .wf-main { grid-template-columns: 1fr; } .wf-cond { position: static; max-height: none; } #topbar .phase { display: none; } }
+
+/* 비교 재생 (Phase 3.5) */
+.rp { margin-bottom: 8px; } .rp h4 { margin: 12px 0 4px; font-size: 12.5px; } .rp h4 small { color: var(--muted); font-weight: 400; }
+.rp-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.rp-bar .rp-time { font-variant-numeric: tabular-nums; min-width: 92px; } .rp-scrub { flex: 1; min-width: 140px; accent-color: var(--accent); }
+.rp-seed { display: flex; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); }
+.rp-panes { display: grid; grid-template-columns: 1fr; gap: 8px; }
+@media (min-width: 1700px) { .rp-panes { grid-template-columns: 1fr 1fr; } }
+.rp-pane { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; min-width: 0; }
+.rp-head { display: flex; gap: 10px; align-items: baseline; padding: 5px 8px; background: #111c2c; font-size: 12px; flex-wrap: wrap; }
+.rp-head span { color: var(--muted); font-variant-numeric: tabular-nums; } .rp-head a { margin-left: auto; color: #cfe3ff; }
+.rp canvas { display: block; width: 100%; }
+.rp-chart, .rp-gantt { border: 1px solid var(--line); border-radius: 6px; cursor: crosshair; }
+.rp-gantt { cursor: default; }
+.rp-legend .wf-legend i.amr { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--muted); background: var(--bg); }
+.rp-legend .wf-legend i.amr.loaded { background: var(--text); border-color: var(--text); } .rp-legend .wf-legend i.amr.blocked { box-shadow: 0 0 0 2px #ff6b6b; }
+.rp-legend .wf-legend i.bn { background: transparent; border: 2px solid #ffc65a; }
+.rp-chips { display: inline-flex; gap: 3px; margin-left: 8px; flex-wrap: wrap; vertical-align: middle; }
+.rp-chips button { padding: 0 6px; font-size: 11px; border-radius: 10px; } .rp-chips button.on { background: var(--accent); color: #06121f; border-color: var(--accent); }
+.rp-body { position: relative; }
+.rp-tip { position: absolute; pointer-events: none; background: #0b1320; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font-size: 11.5px; line-height: 1.5; z-index: 5; white-space: nowrap; }
+.rp-tip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }

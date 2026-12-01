@@ -1,6 +1,7 @@
 // OCS 실행 조건 게이트 (docs/06 4.3) — 해석 → 대상 확인 → 안전 규칙 → 실행 가능성 → 영향 평가. DOM 없음.
 // 수동 명령·Agent 제안·시나리오 주입이 모두 이 게이트를 통과해야 커널에 전달된다.
 import { currentLot } from '../kernel/lots.js';
+import { baseOf } from '../config/parallel.js';
 
 export const CMD_LABEL = {
   CELL_STOP: '셀 일시 정지', CELL_RESUME: '셀 재개', CELL_SPEED: '셀 속도 변경', FEED_HOLD: '배출·투입 보류', FEED_RESUME: '배출·투입 재개',
@@ -11,7 +12,7 @@ export const CMD_LABEL = {
 export const GATE_STEPS = [['parse', '해석'], ['target', '대상 확인'], ['safety', '안전 규칙'], ['feasible', '실행 가능성'], ['impact', '영향 평가']];
 
 const UP = { C02: 'C01', C03: 'C02', C04: 'C03', C05: 'C04', C06: 'C05', C07: 'C06', C08: 'C07', C09: 'C07' };
-export const upstreamOf = (cell) => UP[cell] ?? null;
+export const upstreamOf = (cell) => UP[baseOf(cell)] ?? null;   // 병렬 2호기(C03B)도 공정 기준
 
 const PNAME = { HOOD: '후드', DOOR: '도어' };
 // 로트 우선 투입: 대상 로트 확인 → (안전: 라인 정지 없음) → 남은 수량·이미 다음 로트인지 → 분할·변형지그 교체 영향
