@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { WP6_DIR } from './lib.mjs';
 
-const ALL = ['server', 'layout', 'compat', 'syntax', 'kernel', 'routing', 'flow', 'deadlock', 'repro', 'network', 'traffic', 'cells', 'glb-nodes', 'ik', 'motion', 'sync', 'ocs', 'recipe', 'timing', 'timing-profile', 'flow-analysis', 'whatif', 'parallel', 'quality', 'report', 'material', 'scenarios', 'tour', 'chat', 'chat-llm', 'endurance', 'guard'];   // 단계가 진행되면 여기에 추가
+const ALL = ['server', 'layout', 'compat', 'syntax', 'kernel', 'routing', 'flow', 'deadlock', 'repro', 'network', 'traffic', 'cells', 'glb-nodes', 'ik', 'motion', 'sync', 'ocs', 'recipe', 'timing', 'timing-profile', 'flow-analysis', 'whatif', 'parallel', 'quality', 'report', 'material', 'scenarios', 'tour', 'chat', 'chat-llm', 'endurance', 'asis', 'guard'];   // 단계가 진행되면 여기에 추가
 const pick = process.argv.slice(2);
 const names = pick.length ? pick : ALL;
 let failed = 0;

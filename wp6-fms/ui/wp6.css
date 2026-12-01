@@ -147,3 +147,40 @@ body:has(#detail:not([hidden])) #tour { left: 364px; }
 #detail .qc-state.FIX { color: var(--ok); } #detail .qc-state.NOFIX { color: var(--warn); } #detail .qc-state.HOLD { color: var(--bad); }
 .hold-sign { pointer-events: none; padding: 2px 8px; background: #b23b8f; color: #fff; font-weight: 700; border-radius: 4px; font-size: 11px; }
 #status h3 a.wf-link { float: right; color: #cfe3ff; font-weight: 400; font-size: 12px; }
+
+/* ── AS-IS 현행 라인 모드 (docs/20) — To-Be 대시보드와 같은 모양 (색·테두리·글자) ── */
+.seg.proc button { font-weight: 600; }
+#topbar button, #topbar .clock { white-space: nowrap; }
+body.asis #dash { display: none !important; }
+#status .est, #asisDash .est { padding: 0 6px; border: 1px solid var(--line); border-radius: 8px; color: var(--warn); font-size: 10px; }
+#asisDash { position: fixed; right: 12px; top: 56px; bottom: 12px; width: 470px; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; z-index: 11; font-size: 12px; }
+#asisDash .ad-top { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); font-size: 13px; position: sticky; top: 0; background: #101a28; }
+#asisDash .ad-top b { color: var(--accent); }
+#asisDash .ad-top .est { margin-left: auto; }
+#asisDash .ad-body { padding: 8px 10px; }
+#asisDash h4 { margin: 10px 0 4px; font-size: 12px; color: var(--muted); }
+#asisDash h4 small { font-weight: 400; }
+#asisDash .ad-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+#asisDash .ad-kpis div { background: #1b2a40; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+#asisDash .ad-kpis small { display: block; color: var(--muted); font-size: 10px; }
+#asisDash .ad-kpis b { font-size: 18px; font-variant-numeric: tabular-nums; }
+#asisDash .ad-kpis b + small { display: inline; margin-left: 4px; }
+#asisDash .ad-tab { width: 100%; border-collapse: collapse; margin: 4px 0 8px; }
+#asisDash .ad-tab th, #asisDash .ad-tab td { border-bottom: 1px solid var(--line); padding: 3px 4px; text-align: left; white-space: nowrap; }
+#asisDash .ad-tab th { color: var(--muted); font-weight: 400; font-size: 11px; }
+#asisDash .ad-tab td.num { text-align: right; font-variant-numeric: tabular-nums; }
+#asisDash .ad-tab td.map { color: var(--muted); font-size: 11px; }
+#asisDash .ad-tab tr { cursor: pointer; }
+#asisDash .ad-tab tbody tr:hover td { background: #1b2a40; }
+#asisDash .ad-tab tr.hot td { background: rgba(79, 163, 255, 0.12); }
+#asisDash .ad-tab small { color: var(--muted); }
+#asisDash .ad-bar { display: flex; width: 100px; height: 9px; border-radius: 2px; overflow: hidden; background: #0d1420; }
+#asisDash .ad-bar i { display: block; height: 100%; }
+#asisDash .ad-legend { margin: 4px 0 0; color: var(--muted); font-size: 10px; }
+#asisDash .ad-legend i { display: inline-block; width: 9px; height: 9px; margin: 0 3px 0 8px; vertical-align: -1px; border-radius: 2px; }
+#asisDash .ad-list { margin: 0; padding-left: 18px; }
+#asisDash .ad-list li { padding: 1px 0; }
+#asisDash .muted { color: var(--muted); }
+#asisDash .ad-note { margin: 10px 0 0; color: var(--muted); font-size: 11px; }
+#asisDash .ad-sc { margin: 0 0 6px; color: var(--muted); }
+#asisDash .ad-sc b { color: var(--text); }

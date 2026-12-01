@@ -8,7 +8,9 @@ vendor/three/addons/shaders/
 # Blender 스크립트가 만드는 미리보기 이미지 (화면에서 쓰지 않음 — build_wp6_assets.py --preview 로 다시 생성)
 wp6-fms/assets/preview/
 
-# 비밀·로컬 설정 (Claude API 키 등)
+# 비밀·로컬 설정 (Claude API 키 등) · AS-IS 현장 값 (공개 저장소에 올리지 않음, docs/20)
+wp6-fms/config/asis.local.js
+wp6-fms/tests/asis.banned.local.txt
 .env
 .env.*
 

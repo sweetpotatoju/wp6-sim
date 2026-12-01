@@ -5,7 +5,7 @@ import path from 'node:path';
 import { suite, WP6_DIR } from './lib.mjs';
 
 const t = suite('구문 검사');
-const dirs = ['app', 'config', 'kernel', 'cells', 'equipment', 'logistics', 'operations', 'ocs', 'agent', 'visualization', 'ui', 'scenarios'];
+const dirs = ['app', 'config', 'kernel', 'cells', 'equipment', 'logistics', 'operations', 'ocs', 'agent', 'visualization', 'ui', 'scenarios', 'asis'];
 const files = dirs.flatMap((d) => {
   const dir = path.join(WP6_DIR, d);
   return fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).filter((f) => /\.(m?js)$/.test(f)).map((f) => path.join(dir, f)) : [];

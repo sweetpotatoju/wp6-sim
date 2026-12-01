@@ -41,7 +41,11 @@ function beam(a, b, t, mat, parent) {
 // 벽 위치 (side → 그룹 위치·회전, 로컬 +z = 안쪽)
 const WALLS = { N: { pos: [0, -Z], ry: 0, len: 2 * X }, S: { pos: [0, Z], ry: Math.PI, len: 2 * X }, W: { pos: [-X, 0], ry: Math.PI / 2, len: 2 * Z }, E: { pos: [X, 0], ry: -Math.PI / 2, len: 2 * Z } };
 
-export function buildBuilding(scene) {
+// opts (AS-IS 현행 라인 모드, docs/20 — 같은 건물에 다른 공정): sign 정면 표지 · cellDrops false면 셀별 배관 지선 생략 ·
+//   forklifts 지게차 통로 [{ route }] · hideProps 숨길 부대설비 id · propLabels / doorLabels 표지 바꿈. 기본값 = To-Be 그대로
+export function buildBuilding(scene, opts = {}) {
+  const PROPS_ = B.props.filter((p) => !(opts.hideProps ?? []).includes(p.id)).map((p) => ({ ...p, label: opts.propLabels?.[p.id] ?? p.label }));
+  const DOORS_ = B.doors.map((d) => ({ ...d, label: opts.doorLabels?.[d.id] ?? d.label }));
   const root = new THREE.Group(); root.userData.kind = 'building'; scene.add(root);
   const L = {}; for (const k of ['ground', 'wallN', 'wallS', 'wallW', 'wallE', 'roofOuter', 'ceiling', 'trusses', 'overhead', 'colN', 'colS', 'colW', 'colE', 'colIntN', 'colIntS']) { L[k] = new THREE.Group(); L[k].userData.layer = k; root.add(L[k]); }
 
@@ -100,7 +104,7 @@ export function buildBuilding(scene) {
     floorBox(w.len, B.wall.curb, 0.25, M.concrete, 0, 0.12, g);
     put(new THREE.Mesh(new THREE.PlaneGeometry(w.len - 2, 1.4), M.window), 0, 7.6, 0.04, g);
   }
-  for (const d of B.doors) {
+  for (const d of DOORS_) {
     const g = new THREE.Group(); wallG[d.side].add(g);
     const along = d.side === 'N' ? d.at : d.side === 'S' ? -d.at : d.side === 'W' ? -d.at : d.at;   // 벽 로컬 x
     g.position.x = along;
@@ -115,7 +119,7 @@ export function buildBuilding(scene) {
       put(plate(sign('비상구 EXIT', { w: 256, h: 96, bg: '#1f9d55', font: 40 }), 0.9, 0.34), 0, 2.5, 0.08, g);
     }
   }
-  { const g = put(new THREE.Group(), -6, 0, -Z, L.wallN); put(plate(sign('WP6 유연생산 10-Cell 차체 라인 · 후드 / 도어', { w: 2048, h: 160, font: 88 }), 22, 1.7), 0, 6.2, 0.1, g); }
+  { const g = put(new THREE.Group(), -6, 0, -Z, L.wallN); put(plate(sign(opts.sign ?? 'WP6 유연생산 10-Cell 차체 라인 · 후드 / 도어', { w: 2048, h: 160, font: 88 }), 22, 1.7), 0, 6.2, 0.1, g); }
 
   // ── 기둥 (H형강 + 하부 보호대) · 소화기 ──
   // 기둥은 위치별 레이어로 나눠, 지붕 제거 보기에서 카메라 쪽(건물 밖에서 볼 때 앞쪽) 기둥 줄을 숨긴다 (update)
@@ -154,7 +158,7 @@ export function buildBuilding(scene) {
   for (const p of O.pipes) { const d = cyl(0.08, 0.08, p.w, M.pipeAir, 10); d.rotation.z = Math.PI / 2; d.position.set(p.x, O.pipeY, p.z); L.overhead.add(d); }
   for (const d of O.ducts) { const m = cyl(0.35, 0.35, d.w, M.truss, 16); m.rotation.z = Math.PI / 2; m.position.set(d.x, O.ductY, d.z); L.overhead.add(m); }
   // 셀마다 내려가는 지선 (B-7): 케이블 트레이(본선 → 셀 뒤 펜스 위) + 압축공기 배관 드롭 — 셀 뒤 정비 공간 위
-  for (const c of CELLS) {
+  for (const c of opts.cellDrops === false ? [] : CELLS) {
     const s = Math.sign(c.z), back = c.z + s * (c.d / 2 + 0.4), tz = s * 15.5, x = c.x + c.w / 2 - 1.2;
     floorBox(0.4, 0.08, Math.abs(tz - back), M.tray, x, (tz + back) / 2, L.overhead, O.trayY);   // 본선에서 셀 쪽으로
     floorBox(0.4, O.trayY - 2.2, 0.08, M.tray, x, back, L.overhead, 2.2);                         // 셀 뒤로 내려감
@@ -165,13 +169,13 @@ export function buildBuilding(scene) {
 
   // ── 지게차 전용 통로 (C-9): 주황 테두리 ──
   const fl = new THREE.MeshBasicMaterial({ color: 0xf08a24 });
-  for (const f of B.forklifts) for (let i = 1; i < f.route.length; i++) {
+  for (const f of opts.forklifts ?? B.forklifts) for (let i = 1; i < f.route.length; i++) {
     const [a, b] = [f.route[i - 1], f.route[i]], horiz = a[1] === b[1], len = Math.hypot(b[0] - a[0], b[1] - a[1]) + 1.6;
     for (const s of [-0.85, 0.85]) horiz ? flat(len, 0.1, fl, (a[0] + b[0]) / 2, a[1] + s, 0.009, G) : flat(0.1, len, fl, a[0] + s, (a[1] + b[1]) / 2, 0.009, G);
   }
 
   // ── 구획·부대설비 (config/building.js PROPS) ──
-  for (const p of B.props) buildProp(p, G, M);
+  for (const p of PROPS_) buildProp(p, G, M);
 
   for (const g of Object.values(L)) { mergeStatic(g); g.traverse((o) => { if (o.isMesh && g !== G) o.castShadow = false; }); }
   tuneShadows(G, 0.3);

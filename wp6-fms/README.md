@@ -3,7 +3,16 @@
 기존 `jin-3d` 프로젝트와 **독립적으로 실행되는** WP6 전용 시뮬레이터입니다. 기존 프로젝트 파일은 수정하지 않고, 기존의 three.js(`vendor/three/`)와 일부 GLB(`assets/blender/`)만 읽기 전용으로 사용합니다.
 
 - 설계 문서: [docs/](docs/README.md) · 기준 구성도: [references/wp6_10cell_process_layout.png](references/wp6_10cell_process_layout.png)
-- 현재 단계: **v4 — P10~P13 + P14-A 완료** (P14-B 실측 기반 정밀 배치는 자료 확보 후). 시나리오 SC-1~SC-7 · 8시간 장시간 실행 · 지시서 15절·v4 검증 항목을 자동 테스트 32묶음으로 확인. 모든 시간·치수·판단 기준은 시연용 가정(`DEMO_PLACEHOLDER`).
+- 현재 단계: **v4 — P10~P13 + P14-A 완료** (P14-B 실측 기반 정밀 배치는 자료 확보 후). 시나리오 SC-1~SC-7 · 8시간 장시간 실행 · 지시서 15절·v4 검증 항목을 자동 테스트 33묶음으로 확인(AS-IS 포함). 모든 시간·치수·판단 기준은 시연용 가정(`DEMO_PLACEHOLDER`).
+
+## AS-IS 현행 라인 모드 (상단 TO-BE / AS-IS 전환)
+설계: [docs/20](docs/20_as-is-mode.md). 주소 `?scene=asis`.
+
+- 같은 건물·카메라·설비 모델 안에서 현행 **고정 순서 후드 조립 라인**(일반화)으로 전환: 서브 조립 → 공급·안착 → 용접 → 실링 (내판) → 외판 투입·실링 → 결합·해밍 → 검사 → 이송·대기 → 반전·적재. 공정마다 같은 일을 하는 To-Be 셀 표시.
+- 다른 것은 공정 구성뿐: 지그가 AMR이 아닌 고정 받침대 위 · 공정 사이 버퍼 없음(막힘 전파, 가정) · 작업자 투입 · 지게차 랙 보충·팔레트 반출. 로봇은 제품 위 용접점·실링 경로를 IK로 따라감.
+- AS-IS 시나리오 5개(정상 · 부품 공급 지연 · 검사 지연 · 설비 정지 · 출하 지연)와 **AS-IS 시연**(`?scene=asis&tour=1`).
+- 오른쪽 라인 현황: 완성 수 · UPH(실행/이론) · 리드타임 · 공정별 상태 띠 · 병목. 공정 클릭 → 상세.
+- 공개 저장소이므로 공정은 일반 표기, 시간·인원·배치는 시연용 가정값. 현장 값은 커밋하지 않는 `config/asis.local.js`로만 덮어씀.
 
 ## v4 — 품질 판단(QDE) · 공장 공간 · 공정시간 외부 설정 (P10~P13 + P14-A)
 설계: [docs/11](docs/11_quality-decision-engine.md) · [12](docs/12_factory-building-layout.md) · [13](docs/13_timing-config.md) · [14](docs/14_v3-changes-architecture.md) · **[15 (v4 결정·테스트 기준·구현 결과)](docs/15_v4-decisions-test-criteria.md)**

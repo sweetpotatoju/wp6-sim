@@ -6,6 +6,7 @@
 //     until  (m) => bool — 참이 될 때까지 시뮬레이션을 돌리며 기다림 (max: 시뮬레이션 초, 넘기면 다음으로)
 //     act    ['approve', { rule, key }] Agent 제안 승인 · ['compare'] SC-6 비교 실행 · ['ask', 문장] 대화 탭에 질문 — actAt(화면 초) 뒤에
 //     hold   화면 초 (기다림이 끝난 뒤 자막을 보여 주는 시간)    text  자막
+//     waitLabel  기다리는 동안 머리글 표시 (기본 '기다리는 중…')    progress  (m) => 0~1 — 진행 막대 (기본: hold 경과)
 
 export const SPEEDS = [1, 2, 5, 10, 20];
 export const pending = (rule, key = '') => (m) => m.agent.proposals.some((p) => p.status === 'PENDING' && p.rule === rule && p.key.startsWith(key));
@@ -136,8 +137,8 @@ export class TourDirector {
     const b = this.beat;
     return {
       scene: this.scene.title, sceneNo: this.si + 1, scenes: this.tour.length, step: this.index + 1, steps: this.total,
-      text: b.text, paused: this.paused, waiting: this.phase === 'wait',
-      progress: this.phase === 'wait' ? 0 : Math.min(1, this.held / (b.hold ?? 8)), hint: !this.acted && b.act?.[0] === 'approve',
+      text: b.text, paused: this.paused, waiting: this.phase === 'wait', waitLabel: b.waitLabel ?? '기다리는 중…',
+      progress: b.progress ? Math.max(0, Math.min(1, b.progress(this.io.sim().model) || 0)) : this.phase === 'wait' ? 0 : Math.min(1, this.held / (b.hold ?? 8)), hint: !this.acted && b.act?.[0] === 'approve',
     };
   }
 }

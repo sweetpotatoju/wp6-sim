@@ -12,9 +12,10 @@
 </head>
 <body>
   <header id="topbar">
-    <div class="brand"><b>WP6</b> 유연생산 10-Cell 시뮬레이터 <span class="phase">v4 · P10~P13 + P14-A</span></div>
+    <div class="brand"><b>WP6</b> <span id="brandName">유연생산 10-Cell 시뮬레이터</span> <span class="phase" id="brandPhase">v4 · P10~P13 + P14-A</span></div>
     <div class="clock"><span id="simTime">00:00:00</span></div>
     <div class="controls">
+      <div class="seg proc" id="procSeg" title="공정 보기 전환: TO-BE 10-Cell 유연생산 / AS-IS 현행 고정 라인 (주소 ?scene=asis)"><button type="button" data-proc="tobe" class="on">TO-BE</button><button type="button" data-proc="asis">AS-IS</button></div>
       <select id="scenario" title="시나리오"></select>
       <button type="button" id="btnRestart" title="처음부터 다시">⟲</button>
       <button type="button" id="btnRun" title="일시정지 / 재생">⏸</button>
@@ -35,6 +36,7 @@
   </aside>
   <aside id="detail" hidden></aside>
   <aside id="dash"></aside>
+  <aside id="asisDash" hidden></aside>
   <section id="tour" hidden aria-live="polite"></section>
   <script type="module" src="app/main.js"></script>
 </body>
